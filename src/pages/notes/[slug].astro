@@ -6,16 +6,28 @@ export function getStaticPaths() { return posts.map(post => ({ params: { slug: p
 const { post } = Astro.props;
 const { Content } = post;
 const url = new URL(`/notes/${post.slug}/`, Astro.site).href;
+const seriesPosts = post.series ? posts.filter(p => p.series === post.series).sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0)) : [];
+const currentIndex = seriesPosts.findIndex(p => p.slug === post.slug);
+const previous = seriesPosts[currentIndex - 1];
+const next = seriesPosts[currentIndex + 1];
 const linkedinShare = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(url);
 ---
-<Base title={post.title} description={post.description} article={true}>
+<Base title={post.title} description={post.description} article={true} lang={post.lang || "en"}>
   <article class="article">
     <a href="/notes/" class="text-link article-back">← All notes</a>
-    <div class="note-meta article-meta"><span>{topicName(post.topic)}</span><time datetime={post.date}>{formatDate(post.date)}</time></div>
+    <div class="note-meta article-meta"><span>{post.series ? `${post.series} / ${String(post.seriesOrder).padStart(2, "0")}` : topicName(post.topic)}</span><time datetime={post.date}>{formatDate(post.date)}</time></div>
     <h1>{post.title}</h1>
     <p class="article-deck">{post.description}</p>
     {post.tags?.length > 0 && <div class="tags">{post.tags.map((tag: string) => <span>{tag}</span>)}</div>}
     <div class="prose"><Content /></div>
+    {seriesPosts.length > 1 && <section class="series-navigation" aria-label="RTOS 연재 글">
+      <h2>RTOS Engineering</h2>
+      <ol>{seriesPosts.map(item => <li>{item.slug === post.slug ? <span aria-current="page">{item.title}</span> : <a href={`/notes/${item.slug}/`}>{item.title}</a>}</li>)}</ol>
+      <div class="series-actions">
+        {previous && <a class="button secondary" href={`/notes/${previous.slug}/`}>← 이전 글</a>}
+        {next && <a class="button secondary" href={`/notes/${next.slug}/`}>다음 글 →</a>}
+      </div>
+    </section>}
     <div class="article-footer"><span>Written for Beyond the Register.</span><a class="button secondary" href={linkedinShare} target="_blank" rel="noopener noreferrer">Share on LinkedIn ↗</a></div>
   </article>
 </Base>
