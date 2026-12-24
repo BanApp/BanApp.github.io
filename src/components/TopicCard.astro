@@ -1,0 +1,8 @@
+---
+const { topic } = Astro.props;
+---
+<a class="topic-card" href={`/topics/${topic.slug}/`}>
+  <div class="topic-top"><span class="topic-code">{topic.short}</span><span class="topic-arrow" aria-hidden="true">↗</span></div>
+  <h3>{topic.name}</h3>
+  <p>{topic.description}</p>
+</a>

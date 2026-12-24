@@ -1,0 +1,49 @@
+---
+import '../styles/global.css';
+const { title = 'Beyond the Register', description = 'Engineering notes on silicon, computer architecture, and embedded systems.', path = Astro.url.pathname, article = false } = Astro.props;
+const siteTitle = title === 'Beyond the Register' ? title : `${title} | Beyond the Register`;
+const canonical = new URL(path, Astro.site ?? 'https://banapp.github.io').href;
+const nav = [
+  { title: 'Notes', href: '/notes/' },
+  { title: 'Topics', href: '/topics/' },
+  { title: 'About', href: '/about/' }
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1016" />
+    <meta name="description" content={description} />
+    <meta property="og:title" content={siteTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={article ? 'article' : 'website'} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/social-card.png', Astro.site ?? 'https://banapp.github.io').href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="alternate" type="application/rss+xml" title="Beyond the Register" href="/rss.xml" />
+    <title>{siteTitle}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="/" aria-label="Beyond the Register home"><span class="brand-mark" aria-hidden="true">&gt;_</span><span>Beyond the Register<span class="brand-dot">.</span></span></a>
+        <nav aria-label="Main navigation">
+          {nav.map(item => <a href={item.href} class:list={[path.startsWith(item.href) && 'active']} aria-current={path.startsWith(item.href) ? 'page' : undefined}>{item.title}</a>)}
+          <a href="https://github.com/BanApp" class="external" aria-label="GitHub profile">GitHub <span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class="wrap"><slot /></main>
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div><span class="footer-name">Beyond the Register<span class="brand-dot">.</span></span><p>Minjun Jung · Personal engineering notebook</p></div>
+        <div class="footer-links"><a href="https://github.com/BanApp">GitHub</a><a href="https://www.linkedin.com/in/minjun-jung-21339b233">LinkedIn</a><a href="/rss.xml">RSS</a></div>
+      </div>
+    </footer>
+  </body>
+</html>

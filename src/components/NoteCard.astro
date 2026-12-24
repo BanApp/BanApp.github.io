@@ -1,0 +1,11 @@
+---
+import { formatDate } from '../lib/posts';
+import { topicName } from '../lib/topics';
+const { post } = Astro.props;
+---
+<article class="note-card">
+  <div class="note-meta"><span>{topicName(post.topic)}</span><time datetime={post.date}>{formatDate(post.date)}</time></div>
+  <h3><a href={`/notes/${post.slug}/`}>{post.title}<span class="link-arrow" aria-hidden="true">↗</span></a></h3>
+  <p>{post.description}</p>
+  {post.tags?.length > 0 && <div class="tags">{post.tags.map((tag: string) => <span>{tag}</span>)}</div>}
+</article>

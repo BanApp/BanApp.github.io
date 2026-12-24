@@ -1,0 +1,14 @@
+---
+import Base from '../../layouts/Base.astro';
+import NoteCard from '../../components/NoteCard.astro';
+import { posts } from '../../lib/posts';
+import { topics } from '../../lib/topics';
+---
+<Base title="Notes" description="All published engineering notes.">
+  <section class="page-intro"><p class="eyebrow">Engineering notebook</p><h1>Notes<span class="brand-dot">.</span></h1><p>Detailed learning notes, experiments, and engineering fundamentals.</p></section>
+  <div class="filter-row">
+    <a class="filter-chip selected" href="/notes/">All notes</a>
+    {topics.map(topic => <a class="filter-chip" href={`/topics/${topic.slug}/`}>{topic.name}</a>)}
+  </div>
+  <div class="note-grid">{posts.map(post => <NoteCard post={post} />)}</div>
+</Base>
