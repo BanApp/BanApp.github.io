@@ -289,4 +289,3 @@ Submit → Input Ready → Compute Done → Output Visible
 - [Linux Kernel Documentation — Dynamic DMA mapping using the generic device](https://docs.kernel.org/core-api/dma-api.html)
 - [Lauterbach — Armv8 and Armv9 Debugger](https://www2.lauterbach.com/pdf/debugger_armv8v9.pdf)
 - [Lauterbach — Trace Tutorial](https://www2.lauterbach.com/pdf/trace_tutorial.pdf)
-- [Tesla 공개 채용공고 — Silicon Validation Engineer, SI Hardware](https://www.tesla.com/careers/search/job/post-silicon-validation-engineer-ai-hardware-264647) (일반적인 직무 범위 참고; 특정 제품 구조나 코드의 출처가 아님)
