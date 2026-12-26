@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Computer Architecture Lab | Beyond the Register</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1016;--panel:#101820;--panel2:#16212d;--line:#314252;--text:#e3eaf1;--muted:#9aaabd;--accent:#78e0b1;--blue:#93baf7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);padding:2px;line-height:1.55;font-size:14px}
+.lab{margin:0 auto;max-width:810px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+h1,h2,p{margin:0}h1{font-size:18px;line-height:1.35;letter-spacing:-.025em;word-break:keep-all}
+.head p{color:var(--muted);font-size:12px;margin-top:5px;word-break:keep-all}
+.count{white-space:nowrap;color:var(--accent);font:600 12px/1.6 ui-monospace,monospace;background:#173429;padding:5px 9px;border-radius:5px}
+.progress{height:3px;background:#24313d}.progress div{height:100%;background:var(--accent);transition:width .22s}
+.body{padding:15px 18px;min-height:234px}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pane{padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-width:0}
+.pane h2{font-size:13px;color:var(--blue);margin-bottom:9px}.mono,.cmd,.reg strong,.stack-value{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.cmd{font-size:12px;padding:6px 7px;margin:4px 0;border-radius:4px;border:1px solid transparent;overflow-wrap:anywhere;color:var(--muted);background:#131c25}
+.cmd.active{background:#193a30;border-color:#497b65;color:var(--accent)}
+.cmd.done{color:#c1d2cb}
+.regs{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+.reg{display:flex;justify-content:space-between;align-items:center;gap:5px;font:12px/1.6 ui-monospace,monospace;padding:3px 2px;color:var(--muted)}
+.reg strong{color:var(--text);font-weight:650}.reg strong.changed,.result{color:var(--accent)}
+.callout{border:1px solid #2c4c41;background:#152b24;color:var(--text);border-radius:7px;margin-top:13px;padding:9px 11px;font-size:12px;text-align:center;word-break:keep-all}
+.flow{display:flex;align-items:stretch;justify-content:center;gap:8px;margin:12px 0;flex-wrap:wrap}
+.node{flex:1 1 100px;min-width:0;padding:12px 6px;border:1px solid var(--line);border-radius:8px;text-align:center;background:var(--bg);font:600 13px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;transition:background .2s,border-color .2s,transform .2s}
+.node small{display:block;font:400 12px/1.4 -apple-system,sans-serif;color:var(--muted);margin-top:5px;word-break:keep-all}
+.node.active{background:#18392e;border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+.node.done{border-color:#41665a;color:var(--accent)}.arrow{align-self:center;color:#61768b;font-size:20px;line-height:1}.arrow.active{color:var(--accent)}
+.timeline{display:flex;gap:5px;align-items:center;justify-content:space-between;margin:10px 0}
+.tick{flex:1;height:5px;border-radius:4px;background:#24313d}.tick.done{background:#46765e}.tick.active{background:var(--accent)}
+.stage{padding:10px 18px;min-height:80px;border-top:1px solid var(--line);background:var(--panel2);word-break:keep-all}
+.stage strong{display:block;color:var(--accent);font-size:13px;margin-bottom:4px}
+.stage p{font-size:13px;color:var(--text)}
+.controls{padding:12px 18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line)}
+button{font:600 13px/1.3 -apple-system,sans-serif;color:var(--text);background:#16212d;border:1px solid var(--line);border-radius:6px;padding:9px 12px;min-height:39px;cursor:pointer}
+button:hover:not(:disabled),button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.38;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#0b2318;flex:1;min-width:85px}
+.caption{padding:0 18px 11px;color:var(--muted);font-size:11px;word-break:keep-all}
+.stack{height:160px;margin:12px auto 1px;display:flex;flex-direction:column-reverse;gap:4px;border:2px solid #536476;border-top:none;border-radius:0 0 6px 6px;max-width:145px;padding:5px;justify-content:flex-start}
+.stack-value{background:#23435c;border:1px solid #42627e;border-radius:5px;text-align:center;padding:7px;font-size:16px}
+.stack-value.top{background:#173d31;border-color:var(--accent);color:var(--accent)}
+.empty{color:var(--muted);margin:auto;text-align:center}.top-label{text-align:center;font-size:11px;color:var(--muted)}
+.graph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:480px;margin:auto;text-align:center}
+.token{background:var(--bg);padding:8px;border:1px solid var(--line);border-radius:6px;font:600 16px ui-monospace,monospace;transition:opacity .2s}
+.token.ready{border-color:var(--blue);color:var(--blue)}.token.used{opacity:.48}
+.graph .wide{grid-column:span 2}.graph .all{grid-column:1/-1}.graph .node{min-height:50px;padding:8px}.graph .down{color:var(--muted);font-weight:600;text-align:center;font-size:12px}
+.graph .down.active{color:var(--accent)}.graph .output{font:700 20px ui-monospace,monospace;color:var(--accent)}
+.mem{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mem .node{text-align:left;padding:10px;min-height:64px}.mem small{font-family:ui-monospace,monospace}
+@media(max-width:440px){.head,.body,.controls,.stage{padding-left:10px;padding-right:10px}.head{padding-top:12px;padding-bottom:12px}h1{font-size:16px}.columns{gap:6px}.pane{padding:7px}.cmd{font-size:10px;padding:6px 4px}.pane h2{font-size:12px}.reg{font-size:10px}.flow{gap:5px}.node{flex-basis:80px;font-size:11px}.node small{font-size:11px}.arrow{font-size:15px}button{padding:8px 9px;font-size:12px}.stage{min-height:88px}.caption{padding-left:10px}.body{min-height:205px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main class="lab" aria-label="Computer Architecture 시뮬레이션">
+ <header class="head"><div><h1 id="title"></h1><p id="subtitle"></p></div><span id="count" class="count"></span></header>
+ <div class="progress" aria-hidden="true"><div id="progress"></div></div>
+ <section class="body" id="visual" aria-label="실행 상태"></section>
+ <div class="stage" role="status" aria-live="polite" aria-atomic="true"><strong id="label"></strong><p id="description"></p></div>
+ <div class="controls">
+  <button id="reset" type="button" aria-label="초기화">↺ 초기화</button>
+  <button id="prev" type="button" aria-label="이전 단계">← 이전</button>
+  <button id="play" type="button" aria-label="자동 재생" aria-pressed="false">▶ 자동 재생</button>
+  <button id="next" type="button" class="primary" aria-label="다음 단계">다음 →</button>
+ </div>
+ <p class="caption" id="caption"></p>
+ <noscript>이 시뮬레이션에는 JavaScript가 필요합니다. 글의 코드와 표에서도 동일한 결과를 확인할 수 있습니다.</noscript>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const txt=escapeHtml;
+const commandList=(commands,s)=>commands.map((v,i)=>'<div class="cmd '+(i+1===s?'active':i+1<s?'done':'')+'">'+txt(v)+'</div>').join("");
+const regs=items=>'<div class="regs">'+items.map(([name,value,changed])=>'<div class="reg"><span>'+txt(name)+'</span><strong class="'+(changed?'changed':'')+'">'+txt(value)+'</strong></div>').join("")+'</div>';
+const pane=(title,commands,items,s)=>'<div class="pane"><h2>'+txt(title)+'</h2>'+commandList(commands,s)+regs(items)+'</div>';
+const node=(label,sub,state='')=>'<div class="node '+state+'">'+txt(label)+(sub?'<small>'+txt(sub)+'</small>':'')+'</div>';
+const arrow=active=>'<span class="arrow '+(active?'active':'')+'" aria-hidden="true">→</span>';
+const callout=message=>'<div class="callout">'+txt(message)+'</div>';
+const model={
+isa:{
+ title:"ARM AArch64 vs x86-64",subtitle:"같은 함수의 명령어와 레지스터 상태 비교",
+ caption:"Apple Clang 17, -O2 크로스 컴파일 결과 기반. 주소와 입력은 가상의 예시이며 클록 수 비교가 아니다.",
+ steps:[
+ ["입력 준비","메모리의 값은 10, 두 번째 함수 인자는 5다."],
+ ["첫 번째 명령어","A64는 LDR로 메모리의 10을 W8에 읽고, x86은 MOV로 5를 EAX에 복사한다."],
+ ["덧셈 실행","A64는 레지스터끼리 더하고, x86 ADD는 메모리 피연산자를 읽어 더한다. 반환 레지스터에 모두 15가 저장된다."],
+ ["함수 반환","RET가 호출자에게 제어를 반환한다. 두 함수의 결과는 15다."]
+ ],
+ render:s=>'<div class="columns">'+pane("ARM · A64",["LDR W8, [X0]","ADD W0, W8, W1","RET"],[["[X0]",10,false],["W1",5,false],["W8",s>=1?10:"—",s===1],["W0",s>=2?15:"ptr[31:0]",s>=2]],s)+pane("x86-64 · Intel",["MOV EAX, ESI","ADD EAX, DWORD PTR [RDI]","RET"],[["[RDI]",10,false],["ESI",5,false],["EAX",s>=2?15:s===1?5:"—",s>=1]],s)+'</div>'+callout(s>=2?"반환값 15 = 10 + 5":"입력: 메모리 값 10 · b = 5")
+},
+cycle:{
+ title:"Instruction Execution",subtitle:"단일 ADD 명령의 추상 실행 과정",
+ caption:"순차적인 교육용 실행 모델. 실제 파이프라인 단계, PC 갱신 시점과 클록 수는 구현마다 다를 수 있다.",
+ steps:[["시작","PC가 주소 0x1000을 가리킨다. W8=10, W1=5로 가정한다."],["Fetch","메모리에서 ADD W0, W8, W1의 명령어를 인출한다."],["Decode","디코더가 opcode와 소스·목적 레지스터를 해석한다."],["Execute","ALU가 10 + 5를 계산해 15를 생성한다."],["Write-back","W0에 15를 기록한다. 모델의 다음 PC는 0x1004다."]],
+ render:s=>'<div class="flow">'+["Fetch","Decode","Execute","Write-back"].map((n,i)=>node(n,["Memory","Control","ALU","Register"][i],s===i+1?"active":s>i+1?"done":"")+(i<3?arrow(s===i+2):"")).join("")+'</div><div class="mem">'+node("PC",s>=4?"0x1004":"0x1000",s===1||s===4?"active":"")+node("Instruction",s>=1?"ADD W0, W8, W1":"미인출",s===2?"active":"")+node("ALU",s>=3?"10 + 5 = 15":"10, 5",s===3?"active":"")+node("W0",s>=4?"15":"이전 값",s===4?"active":"")+'</div>'
+},
+mmio:{
+ title:"MMIO Device Access",subtitle:"CPU의 장치 레지스터 쓰기와 상태 관찰",
+ caption:"가상 장치 START/STATUS 모델. 실제 쓰기 완료 의미, 상태 읽기 및 메모리 순서는 IP·버스·OS 명세에 따른다.",
+ steps:[["요청 준비","CPU가 장치의 가상 START 레지스터에 기록할 값을 준비한다."],["MMIO write","CPU의 장치 메모리 쓰기 요청이 interconnect로 전달된다. 아직 완료를 의미하지는 않는다."],["장치 관찰","장치가 START 쓰기를 관찰하고 작업을 시작한다."],["장치 완료","가상의 작업 완료 후 장치의 STATUS가 DONE으로 변경된다."],["상태 읽기","CPU가 명세에 맞는 MMIO 읽기 또는 완료 알림으로 DONE을 확인한다."]],
+ render:s=>'<div class="flow">'+node("CPU",s===4?"read STATUS":"write START",s===1||s===4?"active":"")+arrow(s===1)+node("Interconnect","장치 주소 전달",s===1||s===4?"active":"")+arrow(s===2||s===4)+node("Device",s>=2?"START=1":"IDLE",s===2||s===3?"active":"")+'</div><div class="mem">'+node("START",s>=2?"1":"0",s===2?"active":"")+node("STATUS",s>=3?"DONE":s>=2?"BUSY":"IDLE",s>=3?"done":"")+'</div>'+callout(s>=4?"CPU 관찰: DONE":s===1?"쓰기 요청 ≠ 장치 완료":s>=2?"장치 상태를 확인한다.":"CPU와 Device는 다른 실행 주체다.")
+},
+vonneumann:{
+ title:"Stored-program Execution",subtitle:"명령어와 데이터가 메모리에 저장되는 추상 모델",
+ caption:"가상 레지스터 기반 ISA. 메모리 주소와 각 실행 단계는 설명용이며 실제 메모리 계층·클록을 나타내지 않는다.",
+ steps:[["프로그램 준비","메모리에 LOAD, ADD, STORE 명령어와 data=10이 함께 저장되어 있다."],["LOAD","PC의 LOAD 명령으로 메모리 data를 읽어 R0=10을 저장한다."],["ADD","다음 ADD 명령을 인출하고 R0에 5를 더해 15를 계산한다."],["STORE","STORE 명령을 실행해 R0의 15를 메모리 result에 기록한다."]],
+ render:s=>'<div class="columns"><div class="pane"><h2>Main Memory</h2>'+commandList(["0x1000  LOAD R0, [data]","0x1004  ADD R0, R0, #5","0x1008  STORE [result], R0"],s)+regs([["data",10,false],["result",s>=3?15:"—",s===3]])+'</div><div class="pane"><h2>CPU</h2>'+node("Control Unit","PC = "+["0x1000","0x1004","0x1008","0x100C"][s],s===1||s===3?"active":"")+node("ALU",s>=2?"10 + 5 = 15":"대기",s===2?"active":"")+regs([["R0",s>=2?15:s===1?10:"—",s>=1]])+'</div></div>'+callout(s===3?"Memory result = 15":s===1?"Data → CPU (LOAD)":s===2?"Register → ALU → Register":"명령어와 데이터는 동일 메모리 모델에 위치한다.")
+},
+stack:{
+ title:"Operand Stack",subtitle:"(3 + 5) × (7 − 2) 계산",
+ caption:"가상 스택 ISA. 스택의 좌측/하단은 bottom, 위쪽은 top이다. 실제 CPU의 호출 스택이나 메모리 접근 횟수를 나타내지 않는다.",
+ steps:[["초기 상태","Operand Stack이 비어 있다."],["PUSH 3","3을 스택에 넣는다."],["PUSH 5","5를 스택 상단에 넣는다."],["ADD","5와 3을 꺼내 3 + 5 = 8을 넣는다."],["PUSH 7","7을 스택 상단에 넣는다."],["PUSH 2","2를 스택 상단에 넣는다."],["SUB","먼저 꺼낸 2가 오른쪽 피연산자다. 7 − 2 = 5를 넣는다."],["MUL","8 × 5 = 40을 스택에 넣는다."]],
+ states:[[],[3],[3,5],[8],[8,7],[8,7,2],[8,5],[40]],
+ render:s=>'<div class="columns"><div class="pane"><h2>Instruction stream</h2>'+commandList(["PUSH 3","PUSH 5","ADD","PUSH 7","PUSH 2","SUB","MUL"],s)+'</div><div class="pane"><h2>Operand Stack</h2><div class="top-label">↑ TOP</div><div class="stack">'+(model.stack.states[s].length?model.stack.states[s].map((v,i)=>'<div class="stack-value '+(i===model.stack.states[s].length-1?"top":"")+'">'+v+'</div>').join(""):'<div class="empty">Empty</div>')+'</div><div class="top-label">BOTTOM</div>'+callout("["+model.stack.states[s].join(", ")+"]")+'</div></div>'
+},
+dataflow:{
+ title:"Dataflow Graph",subtitle:"(3 + 5) × (7 − 2)의 데이터 의존성",
+ caption:"독립 ADD/SUB 자원과 1단위 연산을 가정한 모델이다. 실제 하드웨어 병렬도나 성능 측정이 아니다.",
+ steps:[["입력 토큰 준비","입력 3, 5, 7, 2가 준비된다. ADD와 SUB는 모두 실행 가능한 상태다."],["독립 연산 완료","두 연산 자원이 있다고 가정한다. ADD=8, SUB=5가 병렬로 완료되어 결과 토큰을 전달한다."],["후속 연산 완료","MUL은 두 결과 토큰이 준비된 후 실행해 40을 생성한다."]],
+ render:s=>'<div class="graph">'+[3,5,7,2].map(v=>'<div class="token '+(s===0?"ready":"used")+'">'+v+'</div>').join("")+'<div class="down wide '+(s===0?"active":"")+'">↓ 토큰 ↓</div><div class="down wide '+(s===0?"active":"")+'">↓ 토큰 ↓</div><div class="wide">'+node("ADD",s>=1?"8":"READY",s===0?"active":"done")+'</div><div class="wide">'+node("SUB",s>=1?"5":"READY",s===0?"active":"done")+'</div><div class="down wide '+(s===1?"active":"")+'">↘ '+(s>=1?"8":"대기")+'</div><div class="down wide '+(s===1?"active":"")+'">'+(s>=1?"5":"대기")+' ↙</div><div class="all">'+node("MUL",s>=2?"40":s===1?"READY":"WAIT",s===1?"active":s===2?"done":"")+'</div><div class="down all">↓</div><div class="output all">Result: '+(s===2?"40":"—")+'</div></div>'
+}
+};
+const query=new URLSearchParams(location.search).get("demo") || document.body?.dataset?.demo;
+const selected=Object.hasOwn(model,query)?query:"isa";
+const demo=model[selected];
+let step=0,timer=null;
+function render(){
+ const max=demo.steps.length-1;
+ $("title").textContent=demo.title;
+ $("subtitle").textContent=demo.subtitle;
+ $("visual").innerHTML=demo.render(step);
+ $("count").textContent=step+" / "+max;
+ $("progress").style.width=(100*step/max)+"%";
+ $("label").textContent=demo.steps[step][0];
+ $("description").textContent=demo.steps[step][1];
+ $("caption").textContent=demo.caption;
+ $("prev").disabled=step===0;
+ $("next").disabled=step===max;
+ $("play").textContent=timer?"Ⅱ 정지":step===max?"▶ 다시 재생":"▶ 자동 재생";
+ $("play").setAttribute("aria-pressed",String(timer!==null));
+}
+function pause(){if(timer!==null){clearInterval(timer);timer=null;}}
+function setStep(n){step=Math.min(demo.steps.length-1,Math.max(0,n));render();}
+$("next").addEventListener("click",()=>{pause();setStep(step+1);});
+$("prev").addEventListener("click",()=>{pause();setStep(step-1);});
+$("reset").addEventListener("click",()=>{pause();setStep(0);});
+$("play").addEventListener("click",()=>{if(timer!==null){pause();render();return;}if(step===demo.steps.length-1)step=0;timer=setInterval(()=>{step++;if(step>=demo.steps.length-1)pause();render();},1100);render();});
+window.addEventListener("pagehide",pause);
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer!==null){pause();render();}});
+render();
+</script>
+</body>
+</html>
