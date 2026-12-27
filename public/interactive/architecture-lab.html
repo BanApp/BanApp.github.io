@@ -105,10 +105,48 @@ mmio:{
  render:s=>'<div class="flow">'+node("CPU",s===4?"read STATUS":"write START",s===1||s===4?"active":"")+arrow(s===1)+node("Interconnect","장치 주소 전달",s===1||s===4?"active":"")+arrow(s===2||s===4)+node("Device",s>=2?"START=1":"IDLE",s===2||s===3?"active":"")+'</div><div class="mem">'+node("START",s>=2?"1":"0",s===2?"active":"")+node("STATUS",s>=3?"DONE":s>=2?"BUSY":"IDLE",s>=3?"done":"")+'</div>'+callout(s>=4?"CPU 관찰: DONE":s===1?"쓰기 요청 ≠ 장치 완료":s>=2?"장치 상태를 확인한다.":"CPU와 Device는 다른 실행 주체다.")
 },
 vonneumann:{
- title:"Stored-program Execution",subtitle:"명령어와 데이터가 메모리에 저장되는 추상 모델",
- caption:"가상 레지스터 기반 ISA. 메모리 주소와 각 실행 단계는 설명용이며 실제 메모리 계층·클록을 나타내지 않는다.",
- steps:[["프로그램 준비","메모리에 LOAD, ADD, STORE 명령어와 data=10이 함께 저장되어 있다."],["LOAD","PC의 LOAD 명령으로 메모리 data를 읽어 R0=10을 저장한다."],["ADD","다음 ADD 명령을 인출하고 R0에 5를 더해 15를 계산한다."],["STORE","STORE 명령을 실행해 R0의 15를 메모리 result에 기록한다."]],
- render:s=>'<div class="columns"><div class="pane"><h2>Main Memory</h2>'+commandList(["0x1000  LOAD R0, [data]","0x1004  ADD R0, R0, #5","0x1008  STORE [result], R0"],s)+regs([["data",10,false],["result",s>=3?15:"—",s===3]])+'</div><div class="pane"><h2>CPU</h2>'+node("Control Unit","PC = "+["0x1000","0x1004","0x1008","0x100C"][s],s===1||s===3?"active":"")+node("ALU",s>=2?"10 + 5 = 15":"대기",s===2?"active":"")+regs([["R0",s>=2?15:s===1?10:"—",s>=1]])+'</div></div>'+callout(s===3?"Memory result = 15":s===1?"Data → CPU (LOAD)":s===2?"Register → ALU → Register":"명령어와 데이터는 동일 메모리 모델에 위치한다.")
+ title:"Stored-program Execution",subtitle:"(3 + 5) × (7 − 2) 계산: LOAD → ALU → STORE",
+ caption:"가상 고정 길이 레지스터 ISA. 명령어와 데이터가 같은 메모리 모델에 있으며 PC는 다음 명령어 주소를 표시한다. 단계 수는 실제 클록 수가 아니다.",
+ program:[
+  ["LOAD R0, [a]","LOAD","R0","a"],["LOAD R1, [b]","LOAD","R1","b"],
+  ["LOAD R2, [c]","LOAD","R2","c"],["LOAD R3, [d]","LOAD","R3","d"],
+  ["ADD R4, R0, R1","ADD","R4","R0","R1"],
+  ["SUB R5, R2, R3","SUB","R5","R2","R3"],
+  ["MUL R6, R4, R5","MUL","R6","R4","R5"],
+  ["STORE [result], R6","STORE","result","R6"]
+ ],
+ steps:[
+  ["프로그램 준비","메모리에는 명령어와 입력 a=3, b=5, c=7, d=2가 있다. PC는 0x1000이다."],
+  ["LOAD R0","메모리의 a=3을 R0로 읽는다."],
+  ["LOAD R1","메모리의 b=5를 R1로 읽는다."],
+  ["LOAD R2","메모리의 c=7을 R2로 읽는다."],
+  ["LOAD R3","메모리의 d=2를 R3로 읽는다."],
+  ["ADD","R0와 R1의 값을 더해 R4=8을 만든다."],
+  ["SUB","R2에서 R3를 빼 R5=5를 만든다."],
+  ["MUL","R4와 R5를 곱해 R6=40을 만든다."],
+  ["STORE","R6의 40을 메모리 result에 기록한다. 예제 실행을 마친다."]
+ ],
+ state:s=>{
+  const memory={a:3,b:5,c:7,d:2,result:"—"};
+  const r=Object.fromEntries(Array.from({length:7},(_,i)=>["R"+i,"—"]));
+  let changed="",alu="대기";
+  for(const [,op,dest,x,y] of model.vonneumann.program.slice(0,s)){
+   changed=dest; alu="대기";
+   if(op==="LOAD")r[dest]=memory[x];
+   else if(op==="STORE")memory[dest]=r[x];
+   else{
+    const symbol={ADD:"+",SUB:"−",MUL:"×"}[op];
+    r[dest]=op==="ADD"?r[x]+r[y]:op==="SUB"?r[x]-r[y]:r[x]*r[y];
+    alu=r[x]+" "+symbol+" "+r[y]+" = "+r[dest];
+   }
+  }
+  return {memory,r,changed,alu,pc:"0x"+(0x1000+s*4).toString(16).toUpperCase()};
+ },
+ render:s=>{
+  const {memory,r,changed,alu,pc}=model.vonneumann.state(s);
+  const commands=model.vonneumann.program.map(([cmd],i)=>"0x"+(0x1000+i*4).toString(16).toUpperCase()+"  "+cmd);
+  return '<div class="columns"><div class="pane"><h2>Main Memory</h2>'+commandList(commands,s)+regs([["입력","3, 5, 7, 2",false],["result",memory.result,changed==="result"]])+'</div><div class="pane"><h2>CPU</h2>'+node("Control Unit","다음 PC = "+pc,s>0?"active":"")+node("ALU",alu,alu!=="대기"?"active":"")+regs(Object.entries(r).map(([key,value])=>[key,value,key===changed]))+'</div></div>'+callout(s===8?"Memory result = "+memory.result:s===0?"명령어와 데이터가 같은 메모리에 위치한다.":s<=4?"Data → CPU (LOAD)":"Register → ALU → Register");
+ }
 },
 stack:{
  title:"Operand Stack",subtitle:"(3 + 5) × (7 − 2) 계산",
