@@ -1,18 +1,16 @@
 ---
-title: "Starting an engineering notebook"
-description: "A roadmap for documenting silicon engineering, computer architecture, embedded software, and reproducible experiments."
+title: "Engineering Notes"
+description: "Study notes on computer architecture, embedded software, silicon validation, and debugging."
 date: "2026-12-24"
 topic: "meta"
 tags: ["engineering", "learning"]
 ---
 
-## Why Beyond the Register?
+## About this notebook
 
-Understanding a system means understanding the layers beneath the interface: how instructions execute, how software interacts with hardware, how concurrency affects correctness, and how failures become reproducible.
+I use this notebook to organize what I study about computer architecture, embedded software, and hardware validation. The focus is on fundamentals, small examples, and debugging methods.
 
-This notebook is intended to organize those questions into an enduring set of engineering notes.
-
-## The learning map
+## Topics
 
 - **Silicon engineering:** the boundary between design, integration, bring-up, and validation.
 - **Computer architecture:** execution, memory, and interconnects.
@@ -21,10 +19,8 @@ This notebook is intended to organize those questions into an enduring set of en
 - **System debugging:** reproducible experiments, traces, and root-cause analysis.
 - **AI hardware:** parallel computing and accelerator architectures.
 
-## How notes will be written
+## Notes and examples
 
-Each technical note will aim to explain the concept, show a minimal example or diagram when useful, describe limitations, and point to public references. Experiments will distinguish observed results from expected behavior.
-
-The source Markdown is version-controlled. Content can improve over time as the underlying concepts become clearer.
+Notes include public references and small examples where useful. I distinguish expected results from measurements and update the Markdown when I find mistakes or learn more.
 
 > This is a personal notebook. It is not an official publication of any employer, and it does not contain confidential work materials.

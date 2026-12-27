@@ -1,6 +1,6 @@
 ---
-title: "CPU는 명령어를 어떻게 실행하는가? — Instruction Execution Cycle과 Silicon Validation"
-description: "Fetch, Decode, Execute, Memory, Writeback의 흐름으로 레지스터와 메모리 상태를 추적하고 Reference Model 검증에 연결한다."
+title: "CPU 명령어 실행 사이클과 Reference Model"
+description: "Fetch부터 Writeback까지의 실행 흐름, 레지스터와 메모리 상태 추적, 기준 모델을 정리한다."
 date: "2026-12-28"
 topic: "architecture"
 tags: ["CPU", "Instruction Execution", "MIPS", "ARM", "Silicon Validation", "Reference Model"]
@@ -8,11 +8,11 @@ lang: ko
 draft: false
 ---
 
-> 실행 결과가 틀렸다면 CPU가 어떤 입력을 읽었고, 무슨 연산을 했으며, 어디에 결과를 기록했는지 확인해야 한다. Instruction Execution Cycle은 이 과정을 이해하는 기본 틀이다.
->
-> 아래는 공개 ISA 명세를 바탕으로 만든 설명용 예제다. 실제 프로세서의 타이밍, 내부 설계 또는 특정 제품의 테스트 결과를 나타내지 않는다.
+CPU가 명령어를 가져와 실행하고 결과를 기록하는 과정을 5단계 모델로 정리한다. Load, Add, Store를 예로 들어 실행 전후 상태를 비교하고 Reference Model의 기본 구조를 알아본다.
 
-## 1. 명령어 한 개의 실행 과정
+> 예제의 상태와 주소는 가정한 값이며 실제 칩에서 측정하지 않았다.
+
+## 1. Instruction Execution Cycle
 
 CPU를 단순한 순차 실행 모델로 생각하면 명령어 실행은 다섯 단계로 구분할 수 있다.
 
@@ -47,7 +47,7 @@ Next PC: 순차 주소, 분기/점프 대상, 또는 예외 처리 경로
 
 이 단계들은 명령어 의미를 설명하기 위한 모델이므로 실제 CPU가 반드시 다섯 개의 하드웨어 단계나 다섯 사이클로 구현해야 한다는 뜻은 아니다.
 
-## 2. CPU 내부의 세 가지 기본 구성요소
+## 2. PC, Register File, ALU
 
 | 구성요소 | 역할 |
 |---|---|
@@ -70,7 +70,7 @@ Decoder가 명령어 형식과 연산을 식별하고, 제어 로직은 필요�
 
 Data Path와 Control Logic의 실제 회로 구현은 다음 주차에서 자세히 다룬다.
 
-## 3. Load → Add → Store: 상태를 따라가기
+## 3. Load, Add, Store 상태 추적
 
 다음은 AArch64에서 배열 값을 하나 읽고 5를 더해 옆 원소에 기록하는 독립적인 예제다.
 
@@ -96,7 +96,7 @@ done:
 
 위 표는 정상 실행의 architectural 결과를 설명한다. 실제 캐시된 물리 메모리 이미지가 매 명령어마다 즉시 바뀐다는 뜻은 아니다.
 
-### Load/Store가 특별한 이유
+### Load/Store와 MMIO
 
 ```text
 LOAD  : Base + Offset → Memory read → Register
@@ -108,7 +108,7 @@ Load/Store는 CPU의 주소 계산 및 접근 권한, 메모리 또는 장치 �
 
 특히 MMIO는 일반 RAM과 달리 레지스터 읽기나 쓰기가 장치 상태를 바꿀 수 있다. CPU가 STR을 정상적으로 수행했다고 해서 IP의 작업 완료까지 보장되는 것은 아니다. 장치 명세와 OS의 MMIO API, 필요한 순서 보장, 완료 이벤트를 별도로 확인해야 한다.
 
-## 4. PC는 왜 다음 명령어로 이동하는가?
+## 4. PC 갱신과 분기
 
 A64와 고전적인 MIPS32 기본 명령어는 4바이트 길이이므로 정상적인 순차 실행에서 다음 명령어 주소는 PC+4다. x86처럼 가변 길이인 ISA에서는 해당 규칙이 성립하지 않는다.
 
@@ -126,7 +126,7 @@ PC가 가리키는 명령어, 그 명령어가 읽는 레지스터, 실제 분�
 
 고전 MIPS의 일부 명령어에는 delay slot이 있으므로 A64 예제의 상태 추적 방식을 그대로 모든 MIPS 구현에 적용하면 안 된다.
 
-## 5. Instruction Cycle과 Clock Cycle은 다르다
+## 5. Instruction Cycle과 Clock Cycle
 
 Instruction Cycle은 명령어가 실행되기 위한 논리적 처리 흐름이고, Clock Cycle은 디지털 회로의 시간 단위다.
 
@@ -140,9 +140,9 @@ Single-cycle CPU가 모든 명령어를 한 사이클에 처리하도록 설계�
 
 실제 CPU에서는 cache miss, 의존성, 분기 예측 오류 등으로 실행 시간이 달라질 수 있다. 따라서 명령어 하나를 실행하는 데 항상 동일한 클록 수가 필요하다고 생각해서는 안 된다.
 
-## 6. Reference Model: 명령어 실행기에서 검증기로
+## 6. Single-cycle Simulator와 Reference Model
 
-간단한 MIPS single-cycle simulator는 CPU의 architectural state와 명령어 실행 규칙을 소프트웨어로 모델링하는 좋은 연습이다. 실제 C/C++ 구현에 들어가기 전에 모델이 갖춰야 할 구성과 검증 기준부터 정리한다.
+MIPS single-cycle simulator는 ISA의 실행 규칙과 상태 갱신을 코드로 표현할 수 있다. C/C++ 구현 전에 모델의 입력, 상태, 출력, 비교 기준을 정리한다.
 
 ```text
 Binary → Initial memory / GPR / PC
@@ -157,7 +157,7 @@ Binary → Initial memory / GPR / PC
          Expected architectural trace
 ```
 
-교수용 시뮬레이터는 명령어의 비트 패턴을 읽어 레지스터·메모리·PC의 값을 갱신하고, 명령어가 완료될 때마다 모델의 사이클 카운터를 증가시킬 수 있다. 여기서 PC=0, SP의 초기값, 종료용 sentinel 같은 설정은 실습에서 정의한 실행 환경이지 실제 MIPS 전체의 고정 리셋값이나 종료 규칙이 아니다.
+교육용 시뮬레이터는 명령어의 비트 패턴을 읽어 레지스터·메모리·PC의 값을 갱신하고, 명령어가 완료될 때마다 모델의 사이클 카운터를 증가시킬 수 있다. 여기서 PC=0, SP의 초기값, 종료용 sentinel 같은 설정은 실습에서 정의한 실행 환경이지 실제 MIPS 전체의 고정 리셋값이나 종료 규칙이 아니다.
 
 실제 Silicon Validation에서는 DUT(Device Under Test)의 관찰 결과와 명세 기반 기대값을 비교한다. Reference Model이 functional model이라면 반드시 하드웨어 내부 사이클을 동일하게 재현할 필요는 없다.
 
@@ -176,7 +176,7 @@ Binary → Initial memory / GPR / PC
 
 파이프라인 CPU에서는 명령어가 완료되어 architectural state에 반영되는 지점이나 다른 명세상 정의된 관찰점을 기준으로 비교한다. 실제 장치에서 모든 내부 상태나 명령어 추적을 항상 확보할 수 있는 것은 아니므로, 지원되는 디버그 기능 및 결과 signature를 활용한다.
 
-### 어떤 테스트를 만들면 좋을까?
+### 명령어 테스트 항목
 
 | 테스트 | 예상 관찰 결과 |
 |---|---|
@@ -188,9 +188,9 @@ Binary → Initial memory / GPR / PC
 
 모든 데이터는 같은 초기 조건에서 비교하고, 명세상 정의되지 않은 값이나 접근은 고정된 기대값으로 단정하지 않는다.
 
-## 7. 실제 디버깅: 첫 번째 차이가 발생한 곳을 찾기
+## 7. 최초 상태 불일치 추적
 
-위 Load → Add → Store 예제에서 최종 출력이 12가 아닌 5라고 가정하자. 이때 단순히 ALU 오류로 결론 내리지 않는다.
+Load, Add, Store 예제에서 최종 출력이 기대값 12가 아닌 5라면 명령어별 결과를 추적해 처음 틀린 지점을 찾는다.
 
 | 관찰 결과 | 조사할 가설 |
 |---|---|
@@ -199,7 +199,7 @@ Binary → Initial memory / GPR / PC
 | W2=12인데 최종 출력=5 | Store 주소·폭, 버퍼 소유권, 캐시/순서 또는 다른 쓰기 주체 |
 | PC가 예상과 다름 | 분기 조건, 예외, PC/trace 해석 문제 |
 
-이렇게 최초로 기대 상태와 달라지는 시점을 찾으면 문제를 조사할 범위를 줄일 수 있다. 실제 Debugger의 single-step이나 breakpoint는 타이밍을 바꿀 수 있다. 간헐적 문제가 사라진다면 지원되는 trace, 비침습적 관측, 반복 가능한 test workload 등 다른 방법도 고려한다.
+디버거에서 최초 불일치 지점까지의 PC와 상태를 확인한다. 단, single-step이나 breakpoint는 실행 타이밍을 바꿀 수 있다. 간헐적 문제가 사라진다면 지원되는 trace, 비침습적 관측, 반복 가능한 test workload 등 다른 방법도 고려한다.
 
 ## 정리
 
@@ -212,9 +212,9 @@ Binary → Initial memory / GPR / PC
 
 ## 함께 읽기
 
-- [CPU는 어떤 상태를 관리하는가? — Architectural State와 Instruction Encoding](/notes/architectural-state-and-instruction-encoding/)
+- [CPU의 Architectural State와 명령어 인코딩](/notes/architectural-state-and-instruction-encoding/)
 
-- [명령어와 데이터는 SoC에서 어떻게 실행될까?](/notes/execution-models-von-neumann-stack-dataflow/)
+- [컴퓨터 실행 모델: 폰 노이만, 스택 머신, 데이터 플로우](/notes/execution-models-von-neumann-stack-dataflow/)
 
 ## 참고 자료
 

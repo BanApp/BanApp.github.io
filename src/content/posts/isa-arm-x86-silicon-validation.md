@@ -1,6 +1,6 @@
 ---
-title: "ISA를 이해하면 프로세서가 보인다: ARM과 x86, 그리고 Silicon Validation"
-description: "ARM과 x86의 ISA 차이부터 메모리 순서, MMIO, 예외와 Silicon Validation까지 실제 컴파일 예제로 이해한다."
+title: "ARM과 x86의 ISA 비교"
+description: "명령어 인코딩, 레지스터, 호출 규약, 메모리 접근과 예외 처리의 차이를 컴파일 예제로 정리한다."
 date: "2026-12-26"
 topic: "architecture"
 tags: ["ISA", "ARM", "x86", "MMIO", "Validation"]
@@ -8,11 +8,11 @@ lang: ko
 draft: false
 ---
 
-> 본문은 공개 아키텍처 명세와 학습용 예제를 바탕으로 작성했다. 특정 회사의 칩, 내부 설계, 소프트웨어 또는 실제 검증 데이터를 다루지 않는다.
+> 공개 ISA 및 학습용 컴파일 예제를 사용했다. 실제 칩 성능 측정값은 없다.
 
-## ISA는 명령어 목록이 아니다
+## ISA, Microarchitecture, ABI
 
-C/C++로 작성한 프로그램은 결국 프로세서가 이해할 수 있는 기계어로 변환된다. 이때 소프트웨어가 프로세서에 무엇을 요구할 수 있고, 프로세서가 그 요구에 대해 어떻게 동작해야 하는지를 정의하는 규약이 ISA(Instruction Set Architecture)다.
+C/C++ 프로그램을 컴파일하면 대상 프로세서의 기계어가 생성된다. 이 기계어가 어떤 동작을 의미하는지 정의하는 규격이 ISA(Instruction Set Architecture)다.
 
 ```text
 C/C++ Source
@@ -36,7 +36,6 @@ Microarchitecture는 그 규약을 실제 하드웨어로 구현하는 방법이
 
 ABI(Application Binary Interface) 역시 별도로 구분해야 한다. ISA가 기계어의 의미를 정의한다면, ABI는 함수 인자와 반환값 전달, 스택 정렬, 레지스터 보존 등 바이너리 수준의 소프트웨어 규약을 정의한다. 같은 ISA라도 OS나 ABI가 다르면 바이너리가 그대로 호환된다고 할 수 없다.
 
-
 <iframe src="/interactive/architecture-lab.html?demo=cycle" title="명령어 실행 단계" width="100%" height="510" loading="lazy" style="display:block;border:0;max-width:100%;margin:16px 0;"></iframe>
 
 [시뮬레이션을 별도 탭에서 열기](/interactive/architecture-lab.html?demo=cycle)
@@ -57,7 +56,7 @@ ARM은 하나의 ISA만을 의미하지 않는다. 대상 시스템의 요구사
 
 Cortex-R52는 Armv8-R 기반 32비트 프로세서다. 반면 Armv8-A의 AArch64 환경에서는 X0~X30과 그 하위 32비트 W0~W30을 활용한다. R-profile 전체가 32비트 전용인 것은 아니다.
 
-### C 코드는 어떤 명령어로 바뀌는가?
+### C 함수의 A32/A64 컴파일 예제
 
 다음 학습용 함수를 Apple Clang 17로 크로스 컴파일했다. 사용한 세 타깃에서 unsigned int는 32비트다.
 
@@ -102,7 +101,6 @@ ARM 예제와 달리 이 x86의 ADD 명령어는 메모리 피연산자를 직�
 
 다만 '명령어 하나'가 '한 클록에 끝난다'는 의미는 아니다. 현대 x86 구현에서는 복잡한 명령어를 내부의 보다 단순한 micro-operation으로 디코딩해 처리하는 방식이 흔하다. ARM 코어 역시 하나의 명령어를 내부에서 여러 단계로 처리할 수 있다.
 
-
 <iframe src="/interactive/architecture-lab.html?demo=isa" title="ARM x86 비교 인터랙티브" width="100%" height="545" loading="lazy" style="display:block;border:0;max-width:100%;margin:16px 0;"></iframe>
 
 [시뮬레이션을 별도 탭에서 열기](/interactive/architecture-lab.html?demo=isa)
@@ -120,7 +118,7 @@ ARM 예제와 달리 이 x86의 ADD 명령어는 메모리 피연산자를 직�
 
 명령어 길이와 레지스터 수의 차이는 디코딩, 코드 크기, 컴파일러 최적화에 영향을 미친다. 그러나 어느 ISA가 항상 더 빠르거나 전력 효율이 좋다고 단정할 수는 없다. 실제 성능은 해당 코어 구현과 메모리 시스템, 워크로드, 전력·클록 조건에 따라 달라진다.
 
-## 드라이버 개발에서 중요한 ISA 지식
+## 드라이버의 메모리 접근과 예외
 
 ### 1. 메모리 모델과 동기화
 
@@ -154,7 +152,6 @@ SoC Interconnect
 
 예를 들어 시작 명령을 MMIO로 기록한 뒤 실제 장치에서 그 쓰기를 언제 관찰하는지는 interconnect와 장치의 동작에도 영향을 받는다. Linux 드라이버에서는 적절한 MMIO mapping과 readl()/writel() 계열 API, DMA 매핑 및 순서 보장 규칙을 사용한다. 일반 포인터 접근이나 임의의 캐시 flush로 이를 대체하면 안 된다.
 
-
 <iframe src="/interactive/architecture-lab.html?demo=mmio" title="MMIO 장치 접근 인터랙티브" width="100%" height="510" loading="lazy" style="display:block;border:0;max-width:100%;margin:16px 0;"></iframe>
 
 [시뮬레이션을 별도 탭에서 열기](/interactive/architecture-lab.html?demo=mmio)
@@ -169,7 +166,7 @@ SoC Interconnect
 
 이러한 아키텍처 정보는 잘못된 주소 매핑, 접근 권한, 정렬, 미지원 명령어 등 여러 원인 후보를 분리하는 근거가 된다.
 
-## Silicon Validation 관점에서 ISA를 활용하기
+## ISA 기반 상태 검증
 
 ISA는 CPU 자체를 검증할 때 결과의 기준이 될 수 있다. SoC 전체를 검증할 때도 테스트 프로그램의 실행을 이해하고 장애 원인을 분리하는 도구가 된다. 단, 장치 레지스터나 가속기의 동작 계약은 별도의 IP 및 플랫폼 명세가 필요하다.
 
@@ -188,9 +185,7 @@ ISA는 CPU 자체를 검증할 때 결과의 기준이 될 수 있다. SoC 전�
 
 ## 정리
 
-ISA를 이해한다는 것은 단순히 어셈블리 문법을 외우는 것이 아니다. **소프트웨어가 하드웨어에 요구할 수 있는 동작과 하드웨어가 반드시 보장해야 하는 결과를 이해하는 것**이다.
-
-ARM과 x86은 동일한 계산도 서로 다른 방식으로 표현한다. 이 차이를 이해하면 컴파일된 코드, 레지스터, 메모리, 예외를 연결해 분석할 수 있다. 저수준 드라이버와 SoC 검증에서는 정상 동작의 기준을 명세로 정의하고, 그 기준에서 벗어난 최초의 상태를 찾는 것이 핵심이다.
+같은 C 코드도 ISA와 호출 규약에 따라 다른 명령어가 생성된다. 디버깅할 때는 디스어셈블 결과, 레지스터 폭, 메모리 접근 규칙을 명세와 비교한다. 성능은 명령어 수뿐 아니라 클록 수와 메모리 시스템을 함께 봐야 한다.
 
 ## 재현 환경
 
@@ -204,7 +199,7 @@ clang --target=x86_64-linux-gnu -O2 -S -masm=intel isa.c -o -
 
 ## 함께 읽기
 
-- [명령어는 어떤 순서로 실행될까? 폰 노이만, 스택 머신, 데이터 플로우](/notes/execution-models-von-neumann-stack-dataflow/)
+- [컴퓨터 실행 모델: 폰 노이만, 스택 머신, 데이터 플로우](/notes/execution-models-von-neumann-stack-dataflow/)
 
 ## References
 

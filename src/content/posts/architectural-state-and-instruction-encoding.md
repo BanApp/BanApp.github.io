@@ -1,6 +1,6 @@
 ---
-title: "CPU는 어떤 상태를 관리하는가? — Architectural State와 Instruction Encoding"
-description: "MIPS로 명령어의 비트 구조를 이해하고 AArch64의 레지스터, 주소 계산, 디버거 상태 판독과 Silicon Validation에 연결한다."
+title: "CPU의 Architectural State와 명령어 인코딩"
+description: "MIPS32 명령어의 비트 구조와 AArch64 레지스터, 주소 계산, 예외 상태 판독을 정리한다."
 date: "2026-12-28"
 topic: "architecture"
 tags: ["ISA", "MIPS", "ARM", "Instruction Encoding", "Silicon Validation", "Debugging"]
@@ -8,15 +8,13 @@ lang: ko
 draft: false
 ---
 
-> CPU의 동작을 검증하려면 먼저 어떤 입력이 주어졌고, 어떤 상태가 바뀌어야 하는지 알아야 한다. ISA는 그 판단의 기준이다.
->
-> 이 글은 공개 ISA 명세를 바탕으로 한 개념 학습 노트다. 모든 주소와 실행 결과는 설명용 가상 예제이며 특정 제품의 설계나 실측 결과가 아니다.
+MIPS32의 명령어 인코딩을 중심으로 CPU의 상태를 정리한다. 실제 ARM 코드와 비교하면서 디버거에서 레지스터, 주소, 실행 결과를 해석하는 데 필요한 개념을 살펴본다.
 
-## 1. ISA는 CPU가 지켜야 할 계약이다
+> 주소와 실행 결과는 공개 ISA 명세를 바탕으로 한 가상 예제다.
 
-프로그램이 CPU에 덧셈을 요청했을 때 결과 레지스터에는 어떤 값이 들어가야 할까? Load 명령어는 몇 바이트를 읽어야 할까? 잘못된 주소로 접근하면 어떻게 처리해야 할까?
+## 1. ISA와 Microarchitecture
 
-ISA(Instruction Set Architecture)는 소프트웨어가 기대할 수 있는 명령어의 의미와 프로그래머에게 보이는 상태를 정의한다. Microarchitecture는 그 약속을 지키기 위한 내부 구현이다.
+ISA(Instruction Set Architecture)는 명령어의 동작과 소프트웨어에 보이는 상태를 정의한다. Microarchitecture는 그 ISA를 하드웨어로 구현한 내부 구조다.
 
 | 구분 | ISA / Architectural State | Microarchitecture |
 |---|---|---|
@@ -26,7 +24,7 @@ ISA(Instruction Set Architecture)는 소프트웨어가 기대할 수 있는 명
 
 같은 ISA를 지원하는 두 CPU도 내부 구조와 클록당 처리량이 다를 수 있다. 하지만 해당 ISA와 설정에서 동일한 입력에 대해 정의된 결과를 만들어야 한다. 캐시나 예측기처럼 내부 상태도 타이밍과 관찰 가능한 동작에 영향을 줄 수 있지만, 명령어의 논리적 상태와는 구분해서 생각한다.
 
-검증의 출발점은 다음 관계다.
+명령어 실행은 다음과 같이 상태 변화로 표현할 수 있다.
 
 ```text
 실행 전 상태 + 명령어 + 입력
@@ -35,7 +33,7 @@ ISA(Instruction Set Architecture)는 소프트웨어가 기대할 수 있는 명
        실행 후 상태 또는 예외
 ```
 
-## 2. Architectural State: 무엇을 관찰할 것인가?
+## 2. Architectural State와 레지스터
 
 MIPS32의 기본 정수 실행 모델과 AArch64를 비교해 보자.
 
@@ -50,7 +48,7 @@ MIPS32의 기본 정수 실행 모델과 AArch64를 비교해 보자.
 
 ABI는 함수 인자, 반환값, 스택 사용 등의 소프트웨어 규약이다. ISA가 제공하는 레지스터와 ABI가 정한 용도를 혼동하면 안 된다.
 
-### AArch64에서 W와 X를 구분해야 하는 이유
+### AArch64의 W/X 레지스터
 
 W0와 X0는 서로 별개의 레지스터가 아니다. 같은 레지스터를 32bit와 64bit로 접근하는 이름이다. W 레지스터에 결과를 기록하면 대응하는 X 레지스터의 상위 32bit는 0이 된다.
 
@@ -62,7 +60,7 @@ MOV W0, #1
 
 32bit 연산을 사용한 코드가 64bit 주소나 데이터를 의도치 않게 잘라내는 경우를 조사할 때 중요한 규칙이다. 64bit CPU라고 해서 모든 명령어가 64bit 데이터만 처리하는 것은 아니다. A64 명령어의 인코딩 길이는 32bit다.
 
-## 3. Instruction Encoding: 32bit 숫자가 명령어가 되는 과정
+## 3. Instruction Encoding
 
 CPU는 어셈블리 문자열이 아니라 명령어 비트를 인출해 해석한다. 어셈블리의 일부 표기는 실제 인코딩의 별칭 또는 여러 명령어로 확장되는 의사 명령어일 수도 있다.
 
@@ -83,7 +81,7 @@ J-Type  [ opcode 6 ][             target index 26               ]
 
 32개 레지스터를 선택하려면 5bit가 필요하다. 다만 R-Type이라고 모두 세 레지스터를 연산에 사용하거나 I-Type이라고 항상 rt에 결과를 쓰는 것은 아니다.
 
-### 예제: 실제 명령어 비트를 해석하기
+### MIPS32 ADDU 인코딩 예제
 
 MIPS32의 `addu $2, $3, $4`를 인코딩하면 다음과 같다.
 
@@ -109,7 +107,7 @@ addiu $29, $29, -16   # 0x27BDFFF0
 
 예를 들어 R29=0x8000이면 결과는 0x7FF0이다. 스택 프레임을 확보하기 위해 SP를 줄이는 코드에서 이런 형태의 연산을 만날 수 있다.
 
-## 4. Addressing Mode: CPU는 어디에서 값을 가져오는가?
+## 4. Addressing Mode
 
 주소 계산과 계산에 사용되는 값을 구분해야 한다.
 
@@ -123,7 +121,7 @@ addiu $29, $29, -16   # 0x27BDFFF0
 
 MIPS의 고전적 BEQ 대상 주소는 PC+4에 sign-extend된 16bit offset을 4배 해 더한 값이다. J/JAL의 대상 주소는 PC+4의 상위 4bit와 26bit target index를 왼쪽으로 2bit 이동한 값을 결합한다. 고전적 MIPS에는 branch delay slot도 있으므로 분기 직후 명령어 처리까지 실제 ISA 버전을 확인해야 한다. A64의 분기 인코딩 및 기준 주소는 다르다.
 
-### C 포인터에서 실제 메모리 주소까지
+### LDR의 유효 주소 계산
 
 다음은 X0가 유효하고 정렬된 배열 시작 주소 0x2000을 갖는다고 가정한 A64 예다.
 
@@ -141,9 +139,9 @@ LDR W1, [X0, #4]
 
 유효 주소는 MMU를 쓰는 환경의 실제 물리 주소와 다를 수 있다. CPU의 주소 변환, 접근 권한, 메모리 속성은 별도로 확인한다. A64의 LDR immediate는 인코딩 형식에 따라 오프셋이 스케일되거나 base register writeback을 동반할 수 있으므로 디스어셈블 결과와 명세를 함께 읽는다.
 
-## 5. Silicon Validation: 디버거에서 무엇부터 볼 것인가?
+## 5. 디버거에서 확인할 상태
 
-실제 테스트에서 예상한 값과 관찰한 값이 다르다면 아래와 같이 원인을 나눈다.
+실행 결과가 기대값과 다를 때 확인할 항목을 정리했다.
 
 | 관찰 대상 | 확인할 질문 |
 |---|---|
@@ -164,14 +162,14 @@ IP 레지스터나 DMA 버퍼를 다루는 경우에는 CPU 명령어가 올바�
 - 레지스터 폭, sign extension, endian, addressing mode는 디버깅에 직접 영향을 준다.
 - 상태가 잘못된 지점부터 추적하면 소프트웨어 입력 문제와 하드웨어 동작 가설을 분리할 수 있다.
 
-다음 편에서는 명령어 하나가 인출되고 실행되어 레지스터·메모리·PC의 변화를 만드는 흐름을 살펴본다.
+다음 글에서는 명령어별 상태 변화와 실행 사이클을 다룬다.
 
 ## 함께 읽기
 
-- [CPU는 명령어를 어떻게 실행하는가? — Instruction Execution Cycle과 Silicon Validation](/notes/instruction-execution-and-validation/)
+- [CPU 명령어 실행 사이클과 Reference Model](/notes/instruction-execution-and-validation/)
 
-- [ISA를 이해하면 프로세서가 보인다: ARM과 x86, 그리고 Silicon Validation](/notes/isa-arm-x86-silicon-validation/)
-- [명령어와 데이터는 SoC에서 어떻게 실행될까?](/notes/execution-models-von-neumann-stack-dataflow/)
+- [ARM과 x86의 ISA 비교](/notes/isa-arm-x86-silicon-validation/)
+- [컴퓨터 실행 모델: 폰 노이만, 스택 머신, 데이터 플로우](/notes/execution-models-von-neumann-stack-dataflow/)
 
 ## 참고 자료
 

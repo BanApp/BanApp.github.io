@@ -1,6 +1,6 @@
 ---
-title: "공유 메모리에 썼는데 왜 다른 코어는 이전 값을 읽을까?"
-description: "Cache coherency, 메모리 순서, atomic operation, CRC의 역할을 분리해 멀티코어 펌웨어의 가상 장애를 분석한다."
+title: "멀티코어 공유 메모리와 캐시 일관성"
+description: "공유 버퍼의 데이터 가시성, 메모리 순서, 원자성, 소유권과 CRC를 구분한다."
 date: "2026-12-24"
 topic: "embedded"
 tags: ["RTOS", "Multicore", "Cache", "IPC", "Computer Architecture"]
@@ -10,11 +10,11 @@ seriesOrder: 3
 draft: false
 ---
 
-> 본문의 코어, 메모리 구성, 메시지 구조는 학습을 위한 가상의 모델입니다. 특정 칩이나 상용 제품의 설정, 코드, 통신 규격과 관련이 없습니다.
+> 코어와 메시지 구조는 설명용 가상 모델이다.
 
-## 공유한다는 말의 함정
+## 공유 메모리 기반 IPC
 
-멀티코어 시스템에서 한 코어가 데이터를 작성하고 다른 코어가 이를 읽는 IPC(Inter-Processor Communication)를 생각해 보자.
+공유 메모리를 이용한 IPC(Inter-Processor Communication)에서는 한 코어가 버퍼에 데이터를 쓰고 다른 코어가 읽는다.
 
 ```text
 +----------+        +----------------+        +----------+
@@ -25,7 +25,7 @@ draft: false
 
 두 코어가 같은 물리 주소를 가리킨다고 해서 항상 같은 값을 같은 시점에 관찰한다는 뜻은 아니다. CPU 캐시, interconnect, 메모리 속성, 컴파일러 최적화, 접근 순서가 관여하기 때문이다.
 
-## 가상 장애: 새 알림, 오래된 내용
+## READY는 갱신됐지만 payload는 이전 값인 경우
 
 가상의 메시지 생산자와 소비자가 있다. 생산자는 payload를 수정하고 READY 플래그를 갱신한다. 소비자는 READY를 확인한 뒤 payload를 읽는다.
 
@@ -51,7 +51,7 @@ Consumer:    read ready=1
 
 `volatile`은 해당 객체에 대한 특정 컴파일러 최적화를 제한하는 용도로 쓰이지만, 코어 간 통신의 원자성, 동기화, 캐시 일관성을 일반적으로 보장하지 않는다. C/C++ 동기화는 적절한 atomic 연산과 메모리 순서에 의존하고, 독립 펌웨어 이미지나 하드웨어 장치 간의 통신은 플랫폼의 추가 계약을 따라야 한다.
 
-## 데이터 게시를 순서로 표현하기
+## Release/Acquire와 버퍼 소유권
 
 캐시 일관성이 보장되는 환경에 대해 단순화한 single-producer/single-consumer 개념 모델을 보자.
 
@@ -71,7 +71,7 @@ observe empty (acquire)  <-------   publish empty (release)
 
 반대로 hardware coherence가 보장되더라도 메모리 ordering 문제가 자동으로 모두 해결되는 것은 아니다. Linux의 DMA 매핑 문서도 coherent DMA 메모리에 적절한 memory barrier가 여전히 필요함을 설명한다.
 
-## CRC가 통과했는데 데이터는 왜 틀릴 수 있을까?
+## CRC와 데이터 신선도
 
 CRC(Cyclic Redundancy Check)는 자신이 계산된 데이터에 대한 오류 검출을 제공한다. 하지만 새로운 데이터라는 사실까지 보장하지는 않는다.
 
@@ -89,7 +89,7 @@ CRC(Cyclic Redundancy Check)는 자신이 계산된 데이터에 대한 오류 �
 
 ## 정리
 
-공유 메모리 통신에서 **정확한 값, 올바른 순서, 명확한 소유권**은 별개의 보장이다. Stall, 잘못된 메시지, 간헐적 데이터 불일치가 발생했을 때 이 세 가지를 분리해서 조사하면 디버깅이 훨씬 체계적이 된다.
+공유 버퍼에서 이전 데이터가 읽히면 먼저 캐시 일관성, 메모리 순서, 버퍼 소유권을 각각 확인한다. CRC는 데이터 오류 검출에 쓰이며 이전 메시지인지 판별하는 기능은 별도로 필요하다.
 
 ## References
 
