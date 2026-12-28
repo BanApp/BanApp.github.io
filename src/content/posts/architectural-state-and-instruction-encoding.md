@@ -1,6 +1,6 @@
 ---
-title: "CPU의 Architectural State와 명령어 인코딩"
-description: "MIPS32 명령어의 비트 구조와 AArch64 레지스터, 주소 계산, 예외 상태 판독을 정리한다."
+title: "CPU 명령어 인코딩과 레지스터 상태 변화"
+description: "MIPS 명령어가 기계어로 표현되는 방식과 PC, 레지스터, 주소 계산의 관계를 정리한다."
 date: "2026-12-28"
 topic: "architecture"
 tags: ["ISA", "MIPS", "ARM", "Instruction Encoding", "Silicon Validation", "Debugging"]
@@ -8,63 +8,84 @@ lang: ko
 draft: false
 ---
 
-MIPS32의 명령어 인코딩을 중심으로 CPU의 상태를 정리한다. 실제 ARM 코드와 비교하면서 디버거에서 레지스터, 주소, 실행 결과를 해석하는 데 필요한 개념을 살펴본다.
+CPU는 C 코드나 어셈블리 문자열을 직접 실행하지 않는다. 메모리에서 기계어를 읽고, 명령어에 포함된 비트를 해석해 연산한다. MIPS32의 덧셈 명령어 하나를 예로 들어 이 과정을 정리했다.
 
-> 주소와 실행 결과는 공개 ISA 명세를 바탕으로 한 가상 예제다.
+> 주소, 레지스터 값, 실행 결과는 학습용 가상 예제다.
 
-## 1. ISA와 Microarchitecture
+## 1. C 코드에서 기계어까지
 
-ISA(Instruction Set Architecture)는 명령어의 동작과 소프트웨어에 보이는 상태를 정의한다. Microarchitecture는 그 ISA를 하드웨어로 구현한 내부 구조다.
+다음 덧셈을 생각해 보자.
 
-| 구분 | ISA / Architectural State | Microarchitecture |
-|---|---|---|
-| 핵심 질문 | 무엇이 일어나야 하는가? | 어떻게 일어나게 만드는가? |
-| 예시 | GPR, PC, 상태 플래그, 명령어 의미 | ALU, 파이프라인, 내부 큐, 물리 레지스터 |
-| 검증 | 명세와 관찰 결과의 일치 | 내부 동작, 타이밍, 성능 |
-
-같은 ISA를 지원하는 두 CPU도 내부 구조와 클록당 처리량이 다를 수 있다. 하지만 해당 ISA와 설정에서 동일한 입력에 대해 정의된 결과를 만들어야 한다. 캐시나 예측기처럼 내부 상태도 타이밍과 관찰 가능한 동작에 영향을 줄 수 있지만, 명령어의 논리적 상태와는 구분해서 생각한다.
-
-명령어 실행은 다음과 같이 상태 변화로 표현할 수 있다.
-
-```text
-실행 전 상태 + 명령어 + 입력
-             │
-             ▼ CPU / Reference Model
-       실행 후 상태 또는 예외
+```c
+c = a + b;
 ```
 
-## 2. Architectural State와 레지스터
+컴파일러가 a, b, c를 각각 R3, R4, R2에 할당했다고 가정하면 MIPS 명령어로는 다음과 같이 표현할 수 있다.
 
-MIPS32의 기본 정수 실행 모델과 AArch64를 비교해 보자.
-
-| 항목 | MIPS32 (고전적 기본 ISA) | AArch64 |
-|---|---|---|
-| 범용 레지스터 | 32개의 32bit GPR | X0~X30 (64bit), W0~W30 (하위 32bit) |
-| Zero register | R0 (항상 0) | XZR / WZR |
-| Stack Pointer | R29 (ABI 관례) | SP (현재 선택된 스택 포인터) |
-| Return address | R31 (일반적인 호출 규약) | X30 (Link Register) |
-| Program Counter | PC | PC (일반 GPR 아님) |
-| 조건·예외 상태 | CP0 등 아키텍처 정의 상태 | PSTATE, ELR_ELx, ESR_ELx 등 |
-
-ABI는 함수 인자, 반환값, 스택 사용 등의 소프트웨어 규약이다. ISA가 제공하는 레지스터와 ABI가 정한 용도를 혼동하면 안 된다.
-
-### AArch64의 W/X 레지스터
-
-W0와 X0는 서로 별개의 레지스터가 아니다. 같은 레지스터를 32bit와 64bit로 접근하는 이름이다. W 레지스터에 결과를 기록하면 대응하는 X 레지스터의 상위 32bit는 0이 된다.
-
-```text
-실행 전 X0 = 0x12345678FFFFFFFF
-MOV W0, #1
-실행 후 X0 = 0x0000000000000001
+```asm
+addu $2, $3, $4
 ```
 
-32bit 연산을 사용한 코드가 64bit 주소나 데이터를 의도치 않게 잘라내는 경우를 조사할 때 중요한 규칙이다. 64bit CPU라고 해서 모든 명령어가 64bit 데이터만 처리하는 것은 아니다. A64 명령어의 인코딩 길이는 32bit다.
+이 명령어의 기계어는 0x00641021이다. 실제로 CPU에 전달되는 것은 이 32bit 값이다.
 
-## 3. Instruction Encoding
+```text
+C 코드 → 어셈블리 → 기계어
+                     │
+                     ▼
+              메모리에서 Fetch
+                     │
+                     ▼
+               Control Unit
+                     │
+                     ▼
+            ALU 연산 → 결과 저장
+```
 
-CPU는 어셈블리 문자열이 아니라 명령어 비트를 인출해 해석한다. 어셈블리의 일부 표기는 실제 인코딩의 별칭 또는 여러 명령어로 확장되는 의사 명령어일 수도 있다.
+이처럼 어떤 비트 패턴이 어떤 연산을 의미하는지 정의한 규격이 **ISA(Instruction Set Architecture)**다. MIPS, ARM, x86은 서로 다른 ISA다.
 
-MIPS32의 고전적인 명령어 인코딩은 필드가 규칙적으로 구성되어 있어 학습하기 좋다.
+CPU 내부에서 ALU, 레지스터, 파이프라인 등을 어떻게 구성해 ISA를 구현하는지는 Microarchitecture의 영역이다. 같은 ISA를 지원하는 CPU라도 내부 구조와 성능은 다를 수 있다.
+
+## 2. PC와 Architectural State
+
+MIPS32의 기본 명령어는 32bit, 즉 4byte다. 메모리 주소는 바이트 단위이므로 다음과 같이 명령어가 배치될 수 있다.
+
+| 주소 | 저장된 기계어 | 명령어 |
+|---|---|---|
+| 0x1000 | 0x00641021 | addu $2, $3, $4 |
+| 0x1004 | 0x24420005 | addiu $2, $2, 5 |
+| 0x1008 | 0x00000000 | nop |
+
+PC(Program Counter)는 실행할 명령어의 위치를 나타낸다. CPU는 주소 자체가 아니라 해당 주소에서 가져온 기계어를 해석한다. 0x1000에 다른 명령어가 저장되어 있다면 다른 연산을 수행한다.
+
+순차 실행 시 PC는 4씩 증가한다. 이는 명령어가 4byte로 고정되어 있기 때문이지, CPU의 레지스터 폭 때문은 아니다. 분기나 예외가 발생하면 다음 PC는 달라진다. x86처럼 가변 길이 명령어를 사용하는 ISA의 경우 증가량도 달라진다.
+
+PC가 0x1000이고 R3=7, R4=5인 상태에서 첫 번째 명령어를 실행하면 다음 결과를 기대할 수 있다.
+
+| 관찰 대상 | 실행 전 | 실행 후 |
+|---|---:|---:|
+| R3 (입력) | 7 | 7 |
+| R4 (입력) | 5 | 5 |
+| R2 (결과) | 0 | 12 |
+| PC | 0x1000 | 0x1004 |
+
+PC, 범용 레지스터, ISA가 정의한 상태 레지스터처럼 소프트웨어에서 관찰 가능한 상태를 Architectural State라고 한다. 메모리의 상태도 명령어의 실행 결과를 비교할 때 함께 확인한다.
+
+### MIPS와 ARM 레지스터 비교
+
+| 항목 | MIPS32 | AArch64 |
+|---|---|---|
+| 범용 레지스터 | 32개의 32bit 레지스터 (R0은 항상 0) | X0~X30 (64bit), W0~W30 (하위 32bit) |
+| PC | PC | PC |
+| Stack Pointer | R29 (호출 규약) | SP |
+| 함수 복귀 주소 | 일반적으로 R31 | X30 (Link Register) |
+
+ARM의 W0와 X0는 같은 레지스터를 다른 폭으로 접근하는 이름이다. 예를 들어 X0=0x12345678FFFFFFFF에서 MOV W0, #1을 실행하면 X0는 0x0000000000000001이 된다. W 레지스터에 쓰면 상위 32bit가 0으로 바뀌기 때문이다.
+
+A64 명령어도 인코딩 길이는 32bit다. 64bit CPU라는 말과 64bit 길이의 명령어는 별개의 개념이다.
+
+## 3. 32bit 명령어 해석
+
+MIPS32의 기본 명령어는 대표적으로 R-Type, I-Type, J-Type으로 구분한다.
 
 ```text
 R-Type  [ opcode 6 ][ rs 5 ][ rt 5 ][ rd 5 ][ shamt 5 ][ funct 6 ]
@@ -72,109 +93,98 @@ I-Type  [ opcode 6 ][ rs 5 ][ rt 5 ][       immediate 16         ]
 J-Type  [ opcode 6 ][             target index 26               ]
 ```
 
-| 형식 | 예시 | 역할 |
+| 형식 | 예시 | 주요 용도 |
 |---|---|---|
-| R-Type | ADDU r2, r3, r4 | 레지스터 연산 |
-| I-Type | ADDIU r2, r3, -16 | 즉시값 연산 |
-| I-Type | LW / SW / BEQ | 메모리 접근, 조건 분기 |
-| J-Type | J / JAL | 점프 및 함수 호출 |
+| R-Type | addu $2, $3, $4 | 레지스터 값끼리 연산 |
+| I-Type | addiu $2, $3, 5 | 명령어에 포함된 상수 사용 |
+| I-Type | lw, sw, beq | 메모리 접근 및 조건 분기 |
+| J-Type | j, jal | 실행 위치 이동 |
 
-32개 레지스터를 선택하려면 5bit가 필요하다. 다만 R-Type이라고 모두 세 레지스터를 연산에 사용하거나 I-Type이라고 항상 rt에 결과를 쓰는 것은 아니다.
+같은 32bit라도 용도에 따라 비트 배치가 다르다. 32개의 레지스터를 구분하려면 5bit가 필요하다.
 
-### MIPS32 ADDU 인코딩 예제
+### ADDU 명령어를 직접 해석
 
-MIPS32의 `addu $2, $3, $4`를 인코딩하면 다음과 같다.
+0x00641021을 이진수로 변환하고 R-Type 형식에 맞춰 나누면 다음과 같다.
 
 ```text
 000000 | 00011 | 00100 | 00010 | 00000 | 100001
 opcode     rs      rt      rd    shamt   funct
-           3       4       2
-
-Instruction word = 0x00641021
 ```
 
-opcode와 funct가 연산을 정하고, rs/rt/rd가 사용할 레지스터를 지정한다. R3=7, R4=5라면 정상 실행 후 R2=12가 된다.
+| 필드 | 값 | 의미 |
+|---|---|---|
+| opcode | 000000 | SPECIAL 명령어 그룹 |
+| rs | 00011 (3) | 첫 번째 입력 R3 |
+| rt | 00100 (4) | 두 번째 입력 R4 |
+| rd | 00010 (2) | 결과를 기록할 R2 |
+| shamt | 00000 | 이 명령어에서는 0 |
+| funct | 100001 | ADDU 연산 |
 
-명령어의 수치 표현과 메모리 바이트 배열은 구분해야 한다. 위 32bit word를 little-endian으로 저장하면 낮은 주소부터 `21 10 64 00`이다. Big-endian이라면 `00 64 10 21`이다. 바이너리를 읽을 때 대상 ISA의 실제 바이트 순서를 확인해야 한다.
+Control Unit은 opcode와 funct를 해석하고, R3와 R4의 값을 ALU에 전달하도록 제어한다. ALU가 계산한 결과는 R2에 저장된다.
 
-### Immediate와 Sign Extension
+ADDU는 32bit 덧셈을 수행하고 signed overflow 예외를 발생시키지 않는다. ADD는 signed overflow가 발생할 수 있다는 차이가 있다.
 
-```asm
-addiu $29, $29, -16   # 0x27BDFFF0
-```
+여기서 7과 5는 명령어의 비트에 들어 있는 값이 아니라 레지스터에 저장된 값이다. 같은 기계어라도 R3, R4의 값이 달라지면 결과가 달라진다.
 
-16bit immediate인 0xFFF0은 signed 값 -16이다. ADDIU는 이 값을 sign-extend하여 더하며, signed overflow trap을 발생시키지 않는다. 반면 ANDI/ORI 등의 immediate는 zero-extension을 사용한다. 명령어 이름만 보고 확장 규칙을 추정해서는 안 된다.
+### Immediate와 바이트 순서
 
-예를 들어 R29=0x8000이면 결과는 0x7FF0이다. 스택 프레임을 확보하기 위해 SP를 줄이는 코드에서 이런 형태의 연산을 만날 수 있다.
+I-Type의 addiu $2, $3, 5는 두 번째 입력값 5를 명령어 자체에서 가져온다. 음수 immediate도 표현할 수 있다. 예를 들어 16bit의 0xFFF0은 ADDIU에서 sign extension을 거쳐 32bit의 0xFFFFFFF0(-16)으로 사용된다. ANDI/ORI처럼 zero extension을 사용하는 명령어도 있으므로 명세의 규칙을 확인해야 한다.
 
-## 4. Addressing Mode
+기계어 0x00641021을 메모리에 저장할 때도 바이트 순서를 확인해야 한다.
 
-주소 계산과 계산에 사용되는 값을 구분해야 한다.
+| Endian | 낮은 주소부터 저장되는 바이트 |
+|---|---|
+| Little-endian | 21 10 64 00 |
+| Big-endian | 00 64 10 21 |
 
-| 방식 | MIPS 예시 | AArch64 예시 | 의미 |
-|---|---|---|---|
-| Register | addu r2, r3, r4 | ADD W2, W3, W4 | 레지스터 값끼리 계산 |
-| Immediate | addiu r2, r3, 16 | ADD W2, W3, #16 | 명령어에 포함된 상수 사용 |
-| Base + Offset | lw r2, 4(r3) | LDR W2, [X3, #4] | 계산한 메모리 주소에서 읽기 |
-| PC-relative | beq r2, r3, label | B.EQ label | PC 기준 분기 주소 계산 |
-| Register-indirect | jr r31 | RET | 레지스터 값에 따른 제어 이동 |
+32bit 수치가 같아도 메모리 덤프의 바이트 배열은 달라질 수 있다.
 
-MIPS의 고전적 BEQ 대상 주소는 PC+4에 sign-extend된 16bit offset을 4배 해 더한 값이다. J/JAL의 대상 주소는 PC+4의 상위 4bit와 26bit target index를 왼쪽으로 2bit 이동한 값을 결합한다. 고전적 MIPS에는 branch delay slot도 있으므로 분기 직후 명령어 처리까지 실제 ISA 버전을 확인해야 한다. A64의 분기 인코딩 및 기준 주소는 다르다.
+## 4. Addressing Mode와 Load/Store
 
-### LDR의 유효 주소 계산
+연산에 필요한 값을 어디에서 가져오는지, 메모리에 접근한다면 주소를 어떻게 계산하는지에 따라 방식이 나뉜다.
 
-다음은 X0가 유효하고 정렬된 배열 시작 주소 0x2000을 갖는다고 가정한 A64 예다.
+| 방식 | MIPS 예시 | 의미 |
+|---|---|---|
+| Register | addu $2, $3, $4 | 레지스터 값 사용 |
+| Immediate | addiu $2, $3, 5 | 명령어 속 상수 사용 |
+| Base + Offset | lw $2, 4($3) | 레지스터에 오프셋을 더해 주소 계산 |
+| PC-relative | beq $2, $3, label | PC를 기준으로 분기 위치 계산 |
+| Register-indirect | jr $31 | 레지스터 값으로 실행 위치 이동 |
+
+ARM에서도 비슷한 방식으로 주소를 계산한다.
 
 ```asm
 LDR W1, [X0, #4]
 ```
 
-| 단계 | 기대값 |
+X0=0x2000이고 0x2004에 32bit 값 12가 저장되어 있다면, CPU는 X0+4=0x2004에서 4byte를 읽어 W1에 12를 저장한다. 이 예제는 정상 접근이 가능한 일반 메모리를 가정한다. MMU를 사용하는 환경에서는 계산된 주소와 실제 물리 주소가 다를 수 있다.
+
+분기 주소의 세부 인코딩 규칙과 고전 MIPS의 delay slot은 ISA 버전에 따라 확인해야 한다.
+
+## 5. 디버거에서 확인할 항목
+
+TRACE32와 같이 명령어 단위 실행을 지원하는 디버거에서는 실행 전후의 PC, 레지스터, 메모리를 확인할 수 있다.
+
+| 확인 항목 | 확인할 내용 |
 |---|---|
-| Base register X0 | 0x2000 |
-| Byte offset | 4 |
-| 계산된 유효 주소 | 0x2004 |
-| Access width | 4 bytes |
-| 결과 | 해당 32bit 값을 W1에 적재 |
+| PC / 기계어 | 실행하려던 명령어가 맞는가? |
+| 입력 레지스터 | 연산에 필요한 값이 맞는가? |
+| 유효 주소 | Base와 Offset으로 계산한 주소가 맞는가? |
+| 결과 레지스터 / 메모리 | 예상한 위치에 예상한 값이 기록됐는가? |
 
-유효 주소는 MMU를 쓰는 환경의 실제 물리 주소와 다를 수 있다. CPU의 주소 변환, 접근 권한, 메모리 속성은 별도로 확인한다. A64의 LDR immediate는 인코딩 형식에 따라 오프셋이 스케일되거나 base register writeback을 동반할 수 있으므로 디스어셈블 결과와 명세를 함께 읽는다.
+명령어 단위 디버깅은 보통 Fetch, Decode, ALU 내부 신호를 각각 멈추는 것이 아니라 명령어가 실행된 결과를 관찰하는 방식이다. 내부 하드웨어 동작을 분석하려면 지원되는 RTL 시뮬레이션이나 에뮬레이션 등의 관측 기능이 필요하다.
 
-## 5. 디버거에서 확인할 상태
-
-실행 결과가 기대값과 다를 때 확인할 항목을 정리했다.
-
-| 관찰 대상 | 확인할 질문 |
-|---|---|
-| PC / instruction word | 실행하려던 명령어가 맞는가? |
-| Source register | 입력값과 레지스터 폭이 맞는가? |
-| Effective address | 올바른 base, offset, 주소 변환인가? |
-| Destination / Memory | 명령어에 정의된 위치와 폭에 결과가 반영됐는가? |
-| Exception state | 정렬, 접근 권한, 변환 또는 정의되지 않은 명령어 문제가 있는가? |
-
-AArch64에서 예외가 발생하면 해당 예외 레벨과 유형에 따라 ELR_ELx, ESR_ELx, FAR_ELx 등의 정보를 확인할 수 있다. FAR은 모든 예외에서 유효한 주소를 제공하지 않으며 ESR의 예외 분류와 유효성 정보를 함께 해석해야 한다.
-
-IP 레지스터나 DMA 버퍼를 다루는 경우에는 CPU 명령어가 올바르게 실행되었는지와 장치가 요청을 처리했는지를 분리한다. 일반 메모리와 MMIO의 속성, 접근 폭, 정렬, 장치 명세가 다르면 동일한 포인터 접근처럼 보여도 다른 결과가 나타날 수 있다.
-
-## 정리
-
-- ISA는 명령어의 의미와 관찰 가능한 상태를 정의한다.
-- 명령어 비트에서 연산 종류, 레지스터, immediate를 식별한다.
-- 레지스터 폭, sign extension, endian, addressing mode는 디버깅에 직접 영향을 준다.
-- 상태가 잘못된 지점부터 추적하면 소프트웨어 입력 문제와 하드웨어 동작 가설을 분리할 수 있다.
-
-다음 글에서는 명령어별 상태 변화와 실행 사이클을 다룬다.
+다음 글에서는 Load, Add, Store가 연속해서 실행될 때 상태가 어떻게 변하는지 살펴본다.
 
 ## 함께 읽기
 
 - [CPU 명령어 실행 사이클과 Reference Model](/notes/instruction-execution-and-validation/)
-
 - [ARM과 x86의 ISA 비교](/notes/isa-arm-x86-silicon-validation/)
 - [컴퓨터 실행 모델: 폰 노이만, 스택 머신, 데이터 플로우](/notes/execution-models-von-neumann-stack-dataflow/)
 
 ## 참고 자료
 
-- [Arm — Registers in AArch64 state](https://support.arm.com/documentation/100076/0100/Instruction-Set-Overview/Overview-of-AArch64-state/Registers-in-AArch64-state?lang=en)
-- [Arm — A64 other registers](https://support.arm.com/documentation/102374/0103/Registers-in-AArch64---other-registers)
-- [Arm — LDR (immediate)](https://support.arm.com/documentation/ddi0602/2022-12/Base-Instructions/LDR--immediate---Load-Register--immediate--)
+- [K-MOOC — 컴퓨터구조 및 모바일프로세서](https://lms.kmooc.kr/course/view.php?id=1573)
 - [MIPS Technologies — MIPS32 Architecture for Programmers, Volume II-A, Rev. 3.00 (대학 공개 사본)](https://pages.hmc.edu/harris/class/e155/11/MIPS32InstructionSet.pdf)
-- [Linux Kernel — Bus-Independent Device Accesses](https://docs.kernel.org/driver-api/device-io.html)
+- [Arm — Registers in AArch64 state](https://support.arm.com/documentation/100076/0100/Instruction-Set-Overview/Overview-of-AArch64-state/Registers-in-AArch64-state?lang=en)
+- [Arm — LDR (immediate)](https://support.arm.com/documentation/ddi0602/2022-12/Base-Instructions/LDR--immediate---Load-Register--immediate--)

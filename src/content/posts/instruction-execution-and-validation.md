@@ -1,6 +1,6 @@
 ---
 title: "CPU 명령어 실행 사이클과 Reference Model"
-description: "Fetch부터 Writeback까지의 실행 흐름, 레지스터와 메모리 상태 추적, 기준 모델을 정리한다."
+description: "Load, Add, Store의 실행 과정과 명령어별 상태 변화, 기준 모델을 이용한 결과 비교를 정리한다."
 date: "2026-12-28"
 topic: "architecture"
 tags: ["CPU", "Instruction Execution", "MIPS", "ARM", "Silicon Validation", "Reference Model"]
@@ -8,71 +8,40 @@ lang: ko
 draft: false
 ---
 
-CPU가 명령어를 가져와 실행하고 결과를 기록하는 과정을 5단계 모델로 정리한다. Load, Add, Store를 예로 들어 실행 전후 상태를 비교하고 Reference Model의 기본 구조를 알아본다.
+앞 글에서는 메모리에 저장된 기계어가 어떻게 해석되는지 정리했다. 이번 글에서는 명령어가 실행되어 레지스터와 메모리의 값이 바뀌는 과정, 그리고 그 결과를 비교하는 방법을 살펴본다.
 
-> 예제의 상태와 주소는 가정한 값이며 실제 칩에서 측정하지 않았다.
+> 아래 주소와 실행 결과는 학습용 가상 예제이며 실제 칩에서 측정한 값이 아니다.
 
-## 1. Instruction Execution Cycle
+## 1. 명령어 실행 사이클
 
-CPU를 단순한 순차 실행 모델로 생각하면 명령어 실행은 다섯 단계로 구분할 수 있다.
+CPU가 명령어를 실행하는 과정을 단순화하면 다섯 단계로 표현할 수 있다.
 
 ```text
-         Instruction address
-PC ───────► Fetch
-              │  Instruction bits
-              ▼
-            Decode ─────► Register File에서 operand 읽기
-              │
-              ▼
-            Execute ────► ALU 연산 / 주소·분기 계산
-              │
-              ▼
-            Memory ─────► 필요한 경우 Load / Store
-              │
-              ▼
-            Writeback ──► 필요한 경우 레지스터 결과 반영
-
-Next PC: 순차 주소, 분기/점프 대상, 또는 예외 처리 경로
+PC → Fetch → Decode → Execute → Memory → Writeback
+        │        │        │         │          │
+      명령어    해석     ALU      데이터      결과
+       읽기             연산      접근        기록
 ```
 
 | 단계 | 하는 일 |
 |---|---|
-| Fetch (IF) | PC가 지정한 명령어를 가져온다. |
-| Decode (ID) | 인코딩을 해석하고 필요한 operand를 준비한다. |
-| Execute (EX) | 산술·논리 연산, 메모리 주소 또는 분기 조건 등을 계산한다. |
-| Memory (MEM) | 메모리 접근이 필요한 명령어의 데이터 읽기·쓰기를 처리한다. |
-| Writeback (WB) | 결과를 바꿔야 하는 architectural register에 반영한다. |
+| Fetch (IF) | PC가 지정한 위치에서 명령어를 읽는다. |
+| Decode (ID) | 명령어의 비트를 해석하고 필요한 레지스터 값을 읽는다. |
+| Execute (EX) | ALU 등을 이용해 연산 또는 주소 계산을 수행한다. |
+| Memory (MEM) | Load/Store에 필요한 메모리 읽기·쓰기를 처리한다. |
+| Writeback (WB) | 필요한 경우 결과를 레지스터에 저장한다. |
 
-교육용 5단계 모델에서는 operand 읽기를 Decode에 포함한다. 명령어 종류에 따라 필요한 동작은 다르다. 예를 들어 일반 ADD는 데이터 메모리 접근이 필요하지 않고, writeback 없는 STORE는 일반 목적 레지스터에 결과를 쓰지 않는다. PC는 별도의 다음 주소 계산 및 갱신 경로를 갖는다.
+모든 명령어가 각 단계에서 같은 동작을 하지는 않는다. ADD는 데이터 메모리에 접근할 필요가 없고, 일반 Store는 결과를 범용 레지스터에 기록하지 않는다. 다음 PC를 선택하는 경로도 필요하다.
 
-이 단계들은 명령어 의미를 설명하기 위한 모델이므로 실제 CPU가 반드시 다섯 개의 하드웨어 단계나 다섯 사이클로 구현해야 한다는 뜻은 아니다.
+이 다섯 단계는 이해를 돕기 위한 모델이다. 실제 CPU가 반드시 다섯 개의 하드웨어 단계나 다섯 클록으로 구현되는 것은 아니다.
 
-## 2. PC, Register File, ALU
+## 2. Load, Add, Store 실행
 
-| 구성요소 | 역할 |
-|---|---|
-| Program Counter | 다음에 처리할 프로그램 위치를 추적한다. |
-| Register File | 연산에 필요한 레지스터를 읽고 결과를 저장한다. |
-| ALU | 덧셈·뺄셈·비교·논리 연산 및 주소 계산을 수행한다. |
+앞 글의 MIPS 인코딩과 같은 원리를 ARM 코드에 적용해 보자. 다음 C 코드의 동작을 A64 명령어로 표현한 예제다.
 
-메모리와 함께 이들을 연결하면 간단한 CPU 실행 구조를 만들 수 있다.
-
-```text
-Instruction → Decoder ──────────┐
-                                ▼
-Register File ───────► ALU ─────► Memory
-      ▲                 │           │
-      │                 ▼           ▼
-      └──────── 선택된 연산/Load 결과
+```c
+p[1] = p[0] + 5u;  // p는 uint32_t 배열을 가리킨다고 가정
 ```
-
-Decoder가 명령어 형식과 연산을 식별하고, 제어 로직은 필요한 데이터 경로를 선택한다. 산술 명령은 ALU 결과를 쓰고, Load는 메모리에서 읽은 결과를 쓴다. Store는 메모리 쓰기를 요청한다. 분기는 새로운 PC를 선택한다.
-
-Data Path와 Control Logic의 실제 회로 구현은 다음 주차에서 자세히 다룬다.
-
-## 3. Load, Add, Store 상태 추적
-
-다음은 AArch64에서 배열 값을 하나 읽고 5를 더해 옆 원소에 기록하는 독립적인 예제다.
 
 ```asm
 0x1000  LDR W1, [X0]
@@ -84,142 +53,146 @@ done:
 0x1014  RET
 ```
 
-초기 조건: X0=0x2000, 주소 0x2000의 32bit 값=7, 주소 0x2004의 32bit 값=0. 일반 메모리이며 주소 변환과 접근 권한 문제는 없다고 가정한다. RET 실행 전의 상태까지만 추적한다.
+예제의 초기 상태는 X0=0x2000, Mem32[0x2000]=7, Mem32[0x2004]=0이다. 접근 가능한 일반 메모리이며, RET 실행 전까지 추적한다. CBZ와 NOP는 분기 동작을 설명하기 위해 추가했다.
 
-| PC (실행 전) | 명령어 | 기대 상태 변화 | 다음 PC |
+### Load
+
+LDR W1, [X0]는 X0에 저장된 주소 0x2000에서 4byte를 읽어 W1에 저장한다.
+
+```text
+X0 = 0x2000 → Memory[0x2000] = 7 → W1 = 7
+```
+
+### Add
+
+ADD W2, W1, #5는 W1에 저장된 7과 명령어에 포함된 상수 5를 ALU에서 더하고 W2에 결과를 저장한다.
+
+```text
+W1 = 7 ───┐
+            ├─ ALU (+) → W2 = 12
+Immediate 5 ┘
+```
+
+### Store
+
+STR W2, [X0, #4]는 X0+4=0x2004에 W2의 값 12를 기록한다.
+
+```text
+X0 + 4 = 0x2004 → Memory[0x2004] ← W2 = 12
+```
+
+### 명령어 단위 상태 변화
+
+| 실행 전 PC | 명령어 | 기대 상태 변화 | 다음 PC |
 |---|---|---|---|
 | 0x1000 | LDR W1, [X0] | W1=7 | 0x1004 |
 | 0x1004 | ADD W2, W1, #5 | W2=12 | 0x1008 |
 | 0x1008 | STR W2, [X0, #4] | Mem32[0x2004]=12 | 0x100C |
-| 0x100C | CBZ W2, done | W2≠0 → 분기하지 않음 | 0x1010 |
-| 0x1010 | NOP | 데이터 변경 없음 | 0x1014 |
+| 0x100C | CBZ W2, done | W2≠0, 분기하지 않음 | 0x1010 |
+| 0x1010 | NOP | PC 외 데이터 변경 없음 | 0x1014 |
 
-위 표는 정상 실행의 architectural 결과를 설명한다. 실제 캐시된 물리 메모리 이미지가 매 명령어마다 즉시 바뀐다는 뜻은 아니다.
+A64 명령어는 4byte이므로 순차 실행 시 PC는 4씩 증가한다. 만약 CBZ에서 W2가 0이었다면 PC는 0x1014로 이동했을 것이다.
 
-### Load/Store와 MMIO
+표는 명령어의 논리적인 결과를 나타낸다. 캐시나 Store Buffer가 있는 CPU에서 외부 물리 메모리가 즉시 바뀐다는 뜻은 아니다. 다른 코어 또는 장치의 관찰 결과를 비교할 때는 메모리 가시성과 동기화도 확인해야 한다.
 
-```text
-LOAD  : Base + Offset → Memory read → Register
-STORE : Base + Offset → Memory write ← Register value
-ADD   : Register + Immediate → Register
-```
+MMIO(Memory-Mapped I/O)에서도 Load/Store로 장치 레지스터에 접근한다. 다만 일반 RAM과 달리 쓰기가 장치 동작을 시작할 수 있고, CPU의 Store 완료와 장치의 작업 완료는 별개다. 드라이버는 장치가 정의한 상태 레지스터나 완료 이벤트를 확인한다.
 
-Load/Store는 CPU의 주소 계산 및 접근 권한, 메모리 또는 장치 인터페이스와 연결된다. 접근이 실패한다면 정상적인 결과가 기록된다고 가정해서는 안 되며, ISA에 따라 예외를 처리해야 한다.
+## 3. Instruction Cycle과 Clock Cycle
 
-특히 MMIO는 일반 RAM과 달리 레지스터 읽기나 쓰기가 장치 상태를 바꿀 수 있다. CPU가 STR을 정상적으로 수행했다고 해서 IP의 작업 완료까지 보장되는 것은 아니다. 장치 명세와 OS의 MMIO API, 필요한 순서 보장, 완료 이벤트를 별도로 확인해야 한다.
+명령어의 실행 과정과 하드웨어의 클록 수는 구분해야 한다.
 
-## 4. PC 갱신과 분기
-
-A64와 고전적인 MIPS32 기본 명령어는 4바이트 길이이므로 정상적인 순차 실행에서 다음 명령어 주소는 PC+4다. x86처럼 가변 길이인 ISA에서는 해당 규칙이 성립하지 않는다.
-
-제어 흐름을 변경하는 명령어에서는 PC 갱신 규칙이 달라진다.
-
-| 동작 | 예시(A64) | 결과 |
-|---|---|---|
-| 순차 실행 | ADD | 다음 명령어로 진행 |
-| 무조건 분기 | B label | 지정된 분기 위치 |
-| 조건 분기 | CBZ W0, label | 비교 결과에 따라 대상 또는 fall-through |
-| 함수 호출 | BL func | X30에 복귀 주소 저장, 함수로 이동 |
-| 함수 복귀 | RET | 지정 레지스터(기본 X30)로 제어 전달 |
-
-PC가 가리키는 명령어, 그 명령어가 읽는 레지스터, 실제 분기 여부를 함께 보면 루프에 갇힌 상황이나 예상과 다른 호출·복귀 흐름을 파악하는 데 도움이 된다.
-
-고전 MIPS의 일부 명령어에는 delay slot이 있으므로 A64 예제의 상태 추적 방식을 그대로 모든 MIPS 구현에 적용하면 안 된다.
-
-## 5. Instruction Cycle과 Clock Cycle
-
-Instruction Cycle은 명령어가 실행되기 위한 논리적 처리 흐름이고, Clock Cycle은 디지털 회로의 시간 단위다.
-
-| 실행 구조 | 특징 |
+| 구조 | 실행 방식 |
 |---|---|
-| Single-cycle | 학습 모델에서 한 명령어의 동작을 한 클록 안에 완료 |
-| Multi-cycle | 명령어의 실행을 여러 클록으로 분리 |
-| Pipeline | 여러 명령어의 각 실행 단계를 서로 겹쳐 처리 |
+| Single-cycle | 한 명령어의 처리 과정을 한 클록 내에 완료 |
+| Multi-cycle | 한 명령어의 처리 과정을 여러 클록으로 분리 |
+| Pipeline | 여러 명령어의 처리 단계를 서로 겹쳐 실행 |
 
-Single-cycle CPU가 모든 명령어를 한 사이클에 처리하도록 설계하더라도 클록 주기는 일반적으로 가장 오래 걸리는 명령어의 임계 경로를 수용해야 한다. Pipeline은 단계들을 겹쳐 처리량을 높일 수 있지만 각 명령어의 지연 시간이 반드시 줄어드는 것은 아니다.
+Single-cycle 모델에서 ADD와 Load가 모두 한 클록으로 계산되더라도 실제 하드웨어는 가장 긴 임계 경로를 감당할 수 있도록 클록 주기를 설정해야 한다. Pipeline은 명령어의 처리 단계를 겹쳐 단위 시간당 처리량을 높이는 방식이다. 명령어 하나의 지연 시간이 반드시 줄어드는 것은 아니다.
 
-실제 CPU에서는 cache miss, 의존성, 분기 예측 오류 등으로 실행 시간이 달라질 수 있다. 따라서 명령어 하나를 실행하는 데 항상 동일한 클록 수가 필요하다고 생각해서는 안 된다.
+이 차이는 이후 CPU 성능을 비교할 때 중요하다.
 
-## 6. Single-cycle Simulator와 Reference Model
+## 4. Single-cycle Simulator와 Reference Model
 
-MIPS single-cycle simulator는 ISA의 실행 규칙과 상태 갱신을 코드로 표현할 수 있다. C/C++ 구현 전에 모델의 입력, 상태, 출력, 비교 기준을 정리한다.
+MIPS 시뮬레이터는 CPU가 명령어를 실행했을 때 어떤 결과가 나와야 하는지를 C/C++ 코드로 표현한 학습용 모델이다.
 
-```text
-Binary → Initial memory / GPR / PC
-                     │
-                     ▼
-             Instruction Decode
-                     │
-                     ▼
-           ISA-defined state update
-                     │
-                     ▼
-         Expected architectural trace
+| CPU의 구성 | 시뮬레이터에서의 표현 |
+|---|---|
+| PC | 정수 변수 |
+| Register File | 정수 배열 |
+| Memory | 바이트 배열 |
+| Control Unit | 명령어 비트 해석 및 조건문 |
+| ALU | 산술·논리 연산 |
+
+예를 들어 앞 글의 MIPS ADDU를 단순화해 표현하면 다음과 같다.
+
+```c
+// uint32_t GPR[32], PC를 사용하는 모델의 ADDU 실행 부분
+// rd, rs, rt는 디코딩한 레지스터 번호다.
+if (rd != 0) {
+    GPR[rd] = GPR[rs] + GPR[rt];
+}
+PC += 4;
 ```
 
-교육용 시뮬레이터는 명령어의 비트 패턴을 읽어 레지스터·메모리·PC의 값을 갱신하고, 명령어가 완료될 때마다 모델의 사이클 카운터를 증가시킬 수 있다. 여기서 PC=0, SP의 초기값, 종료용 sentinel 같은 설정은 실습에서 정의한 실행 환경이지 실제 MIPS 전체의 고정 리셋값이나 종료 규칙이 아니다.
+실제 CPU는 ALU 회로에서 덧셈을 수행하지만 이 모델은 C의 unsigned 32bit 덧셈으로 기대 결과를 계산한다. R0에 대한 쓰기는 무시한다. 이는 정상적으로 디코딩된 순차 ADDU만 설명한 코드 조각이며 분기, 예외, 메모리 접근은 포함하지 않는다.
 
-실제 Silicon Validation에서는 DUT(Device Under Test)의 관찰 결과와 명세 기반 기대값을 비교한다. Reference Model이 functional model이라면 반드시 하드웨어 내부 사이클을 동일하게 재현할 필요는 없다.
+시뮬레이터를 명세에 맞춰 독립적으로 구현하고 검증하면 결과 비교를 위한 기준 모델(Reference Model)로 활용할 수 있다. Single-cycle 모델의 PC 초기값, SP 초기값, 종료 조건은 실습에서 정한 실행 환경과 실제 ISA의 리셋 규칙을 구분해야 한다.
 
 ```text
-        동일한 입력 / 초기 조건
+         동일한 초기 조건 / 입력
                   │
-         ┌────────┴────────┐
-         ▼                 ▼
-  Reference Model       DUT / Test FW
-         │                 │
-    Expected state     Observed state
-         └────────┬────────┘
+         ┌────────┴─────────┐
+         ▼                  ▼
+   Reference Model      DUT (검증 대상)
+         │                  │
+      기대값 12          관찰값 5
+         └────────┬─────────┘
                   ▼
-        비교 / First divergent state
+               FAIL
 ```
 
-파이프라인 CPU에서는 명령어가 완료되어 architectural state에 반영되는 지점이나 다른 명세상 정의된 관찰점을 기준으로 비교한다. 실제 장치에서 모든 내부 상태나 명령어 추적을 항상 확보할 수 있는 것은 아니므로, 지원되는 디버그 기능 및 결과 signature를 활용한다.
+기능 검증이 목적이라면 기준 모델에서 실제 하드웨어의 파이프라인이나 내부 클록을 그대로 재현할 필요는 없다. 양쪽의 결과는 명령어가 완료된 상태나 명세에서 정의한 관찰 시점을 기준으로 비교한다.
 
-### 명령어 테스트 항목
+## 5. 최초 불일치 지점 찾기
 
-| 테스트 | 예상 관찰 결과 |
+2절의 ARM 예제에서 최종 메모리 값이 12가 아닌 5라고 가정해 보자.
+
+| 명령어 | 기대값 | 가상 관찰값 | 결과 |
+|---|---|---|---|
+| LDR | W1=7 | W1=7 | PASS |
+| ADD | W2=12 | W2=5 | 최초 FAIL |
+| STR | Mem32[0x2004]=12 | Mem32[0x2004]=5 | FAIL |
+
+Load 결과는 정상이고 ADD 이후에 처음 차이가 발생했다. 따라서 먼저 ADD 명령어의 인코딩, 입력 레지스터, 실행 결과, 디버거가 관찰한 상태가 맞는지 확인한다. 이 사실만으로 ALU 하드웨어 결함이라고 단정할 수는 없다.
+
+| 최초 불일치 지점 | 우선 확인할 대상 |
 |---|---|
-| ADD / SUB의 0·최댓값·경곗값 | 결과 폭과 overflow/exception 규칙 |
-| Load/Store와 주소 경계 | 해당 주소·바이트 수·정렬·접근 오류 처리 |
-| Branch taken / not taken | 올바른 실행 경로 및 최종 상태 |
-| 연속적인 dependent instruction | 이전 결과를 사용하는 후속 연산의 정확성 |
-| 예외 또는 잘못된 접근 | 명세가 허용한 예외 상태와 제어 흐름 |
+| LDR | 초기 데이터, 주소 계산, 접근 오류 |
+| ADD | 기계어, 피연산자, 결과 레지스터 |
+| STR | 저장 주소, 접근 폭, 캐시 및 다른 쓰기 주체 |
+| 분기 | 조건값, 다음 PC, 예외 |
 
-모든 데이터는 같은 초기 조건에서 비교하고, 명세상 정의되지 않은 값이나 접근은 고정된 기대값으로 단정하지 않는다.
+TRACE32 등에서 Instruction Step과 레지스터·메모리 값을 함께 확인하면 조사 범위를 좁힐 수 있다. 실제 장치에서 모든 내부 신호를 관찰할 수는 없으며, breakpoint나 single-step으로 타이밍 문제가 사라지는 경우에는 지원되는 Trace나 반복 가능한 테스트 워크로드를 이용한다.
 
-## 7. 최초 상태 불일치 추적
+### 검증용 입력 예시
 
-Load, Add, Store 예제에서 최종 출력이 기대값 12가 아닌 5라면 명령어별 결과를 추적해 처음 틀린 지점을 찾는다.
+- ADD/SUB: 0, 최댓값, overflow 경계
+- Load/Store: 주소 경계, 접근 폭, 정렬 오류
+- Branch: 분기하는 경우와 분기하지 않는 경우
+- 연속 명령어: 앞 명령어의 결과를 다음 명령어가 올바르게 사용하는지
 
-| 관찰 결과 | 조사할 가설 |
-|---|---|
-| LDR 후 W1=0 | 초기 입력, 주소 계산, 주소 변환, 메모리 접근 문제 |
-| W1=7인데 ADD 후 W2=5 | 명령어 복호화, operand 준비, 실행 결과 또는 관찰 방식 문제 |
-| W2=12인데 최종 출력=5 | Store 주소·폭, 버퍼 소유권, 캐시/순서 또는 다른 쓰기 주체 |
-| PC가 예상과 다름 | 분기 조건, 예외, PC/trace 해석 문제 |
+이때 기대 결과는 대상 ISA 및 설정에 맞춰 정의한다. 예외나 정의되지 않은 접근에 대해 무조건 하나의 결과를 기대하면 안 된다.
 
-디버거에서 최초 불일치 지점까지의 PC와 상태를 확인한다. 단, single-step이나 breakpoint는 실행 타이밍을 바꿀 수 있다. 간헐적 문제가 사라진다면 지원되는 trace, 비침습적 관측, 반복 가능한 test workload 등 다른 방법도 고려한다.
-
-## 정리
-
-- 명령어는 인출·해독·실행·필요한 메모리 접근·결과 반영을 통해 상태를 변화시킨다.
-- PC와 레지스터, 주소, 메모리 결과의 기대값을 각각 정의한다.
-- 명령어 실행 단계와 실제 클록 수는 별개다.
-- Reference Model과 관찰 상태의 최초 불일치 지점을 찾아 원인 가설을 좁힌다.
-
-다음 편에서는 이러한 실행 흐름을 실제 ALU, MUX, Register File, Control Signal로 연결하는 Datapath를 다룬다.
+이후 Single-cycle MIPS Simulator 구현에서는 명령어 디코딩, 상태 갱신, 실행 결과 비교를 코드로 구성할 예정이다. 다음 이론 주제는 Datapath와 Control Logic이다.
 
 ## 함께 읽기
 
-- [CPU의 Architectural State와 명령어 인코딩](/notes/architectural-state-and-instruction-encoding/)
-
+- [CPU 명령어 인코딩과 레지스터 상태 변화](/notes/architectural-state-and-instruction-encoding/)
 - [컴퓨터 실행 모델: 폰 노이만, 스택 머신, 데이터 플로우](/notes/execution-models-von-neumann-stack-dataflow/)
 
 ## 참고 자료
 
+- [K-MOOC — 컴퓨터구조 및 모바일프로세서](https://lms.kmooc.kr/course/view.php?id=1573)
 - [MIT OCW — Computation Structures: Instruction Execution](https://ocw.mit.edu/courses/6-004-computation-structures-spring-2017/pages/c9/c9s1/)
 - [MIPS Technologies — MIPS32 Architecture for Programmers, Volume II-A, Rev. 3.00 (대학 공개 사본)](https://pages.hmc.edu/harris/class/e155/11/MIPS32InstructionSet.pdf)
-- [Arm — A64 Instruction Set Architecture Guide](https://support.arm.com/documentation/102374/0103/Registers-in-AArch64---other-registers)
 - [Arm — LDR (immediate)](https://support.arm.com/documentation/ddi0602/2022-12/Base-Instructions/LDR--immediate---Load-Register--immediate--)
-- [Linux Kernel — Bus-Independent Device Accesses](https://docs.kernel.org/driver-api/device-io.html)
