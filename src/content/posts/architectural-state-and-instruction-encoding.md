@@ -3,7 +3,7 @@ title: "CPU 명령어 인코딩과 레지스터 상태 변화"
 description: "MIPS 명령어가 기계어로 표현되는 방식과 PC, 레지스터, 주소 계산의 관계를 정리한다."
 date: "2026-12-28"
 topic: "architecture"
-tags: ["ISA", "MIPS", "ARM", "Instruction Encoding", "Silicon Validation", "Debugging"]
+tags: ["ISA", "MIPS", "ARM", "Instruction Encoding"]
 lang: ko
 draft: false
 ---
@@ -161,22 +161,11 @@ X0=0x2000이고 0x2004에 32bit 값 12가 저장되어 있다면, CPU는 X0+4=0x
 
 분기 주소의 세부 인코딩 규칙과 고전 MIPS의 delay slot은 ISA 버전에 따라 확인해야 한다.
 
-## 5. 디버거에서 확인할 항목
-
-TRACE32와 같이 명령어 단위 실행을 지원하는 디버거에서는 실행 전후의 PC, 레지스터, 메모리를 확인할 수 있다.
-
-| 확인 항목 | 확인할 내용 |
-|---|---|
-| PC / 기계어 | 실행하려던 명령어가 맞는가? |
-| 입력 레지스터 | 연산에 필요한 값이 맞는가? |
-| 유효 주소 | Base와 Offset으로 계산한 주소가 맞는가? |
-| 결과 레지스터 / 메모리 | 예상한 위치에 예상한 값이 기록됐는가? |
-
-명령어 단위 디버깅은 보통 Fetch, Decode, ALU 내부 신호를 각각 멈추는 것이 아니라 명령어가 실행된 결과를 관찰하는 방식이다. 내부 하드웨어 동작을 분석하려면 지원되는 RTL 시뮬레이션이나 에뮬레이션 등의 관측 기능이 필요하다.
-
 다음 글에서는 Load, Add, Store가 연속해서 실행될 때 상태가 어떻게 변하는지 살펴본다.
 
 ## 함께 읽기
+
+- [CPU 명령어 실행 결과와 하드웨어 디버깅](/notes/instruction-state-debugging/)
 
 - [CPU 명령어 실행 사이클과 Reference Model](/notes/instruction-execution-and-validation/)
 - [ARM과 x86의 ISA 비교](/notes/isa-arm-x86-silicon-validation/)

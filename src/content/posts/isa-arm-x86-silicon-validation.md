@@ -3,7 +3,7 @@ title: "ARM과 x86의 ISA 비교"
 description: "명령어 인코딩, 레지스터, 호출 규약, 메모리 접근과 예외 처리의 차이를 컴파일 예제로 정리한다."
 date: "2026-12-26"
 topic: "architecture"
-tags: ["ISA", "ARM", "x86", "MMIO", "Validation"]
+tags: ["ISA", "ARM", "x86", "Memory Model", "Exception"]
 lang: ko
 draft: false
 ---
@@ -118,7 +118,7 @@ ARM 예제와 달리 이 x86의 ADD 명령어는 메모리 피연산자를 직�
 
 명령어 길이와 레지스터 수의 차이는 디코딩, 코드 크기, 컴파일러 최적화에 영향을 미친다. 그러나 어느 ISA가 항상 더 빠르거나 전력 효율이 좋다고 단정할 수는 없다. 실제 성능은 해당 코어 구현과 메모리 시스템, 워크로드, 전력·클록 조건에 따라 달라진다.
 
-## 드라이버의 메모리 접근과 예외
+## 메모리 모델과 특권 수준
 
 ### 1. 메모리 모델과 동기화
 
@@ -134,8 +134,6 @@ ARM의 대표적인 barrier는 다음과 같다.
 
 AArch64의 load-acquire/store-release와 x86의 atomic·fence 명령도 동기화에 활용된다. 이때 원자성, 메모리 순서, 캐시 일관성은 서로 다른 문제다. `volatile` 변수나 barrier 하나만으로 모든 종류의 공유 메모리·DMA 문제가 해결되는 것은 아니다.
 
-OS 환경에서는 임의의 어셈블리 barrier를 추가하기 전에 해당 OS의 atomic API, lock, DMA API를 사용하는 것이 중요하다. 실제 barrier 범위와 캐시 유지보수는 플랫폼 계약을 따라야 한다.
-
 ### 2. 일반 메모리와 MMIO 구분
 
 MMIO(Memory-Mapped I/O)는 장치의 레지스터를 주소 공간에 매핑해 CPU에서 접근하는 방식이다.
@@ -150,42 +148,13 @@ SoC Interconnect
 
 일반 메모리 읽기와 달리 장치 레지스터의 읽기·쓰기는 상태 변경이나 다른 부작용을 발생시킬 수 있다. 접근 크기, 주소 정렬, 읽기/쓰기 권한, 메모리 속성과 ordering을 장치 명세에 맞춰야 한다.
 
-예를 들어 시작 명령을 MMIO로 기록한 뒤 실제 장치에서 그 쓰기를 언제 관찰하는지는 interconnect와 장치의 동작에도 영향을 받는다. Linux 드라이버에서는 적절한 MMIO mapping과 readl()/writel() 계열 API, DMA 매핑 및 순서 보장 규칙을 사용한다. 일반 포인터 접근이나 임의의 캐시 flush로 이를 대체하면 안 된다.
-
-<iframe src="/interactive/architecture-lab.html?demo=mmio" title="MMIO 장치 접근 인터랙티브" width="100%" height="510" loading="lazy" style="display:block;border:0;max-width:100%;margin:16px 0;"></iframe>
-
-[시뮬레이션을 별도 탭에서 열기](/interactive/architecture-lab.html?demo=mmio)
-
 ### 3. 예외와 특권 수준
 
-드라이버나 펌웨어가 예외에 진입했다면 단순히 '코드가 깨졌다'고 판단하기 전에 어떤 명령어가 어떤 규칙을 위반했는지 확인해야 한다.
-
-- Arm AArch64의 EL1 예외 분석에서는 ESR_EL1, ELR_EL1, 그리고 유효한 경우 FAR_EL1 등이 원인과 주소를 좁히는 데 유용하다.
-- x86-64의 page fault(#PF)는 fault 정보와 CR2에 기록된 선형 주소를 확인하는 것이 대표적인 조사 출발점이다.
-- 실제 예외 경로와 레지스터는 실행 상태 및 플랫폼에 맞는 명세를 확인한다.
-
-이러한 아키텍처 정보는 잘못된 주소 매핑, 접근 권한, 정렬, 미지원 명령어 등 여러 원인 후보를 분리하는 근거가 된다.
-
-## ISA 기반 상태 검증
-
-ISA는 CPU 자체를 검증할 때 결과의 기준이 될 수 있다. SoC 전체를 검증할 때도 테스트 프로그램의 실행을 이해하고 장애 원인을 분리하는 도구가 된다. 단, 장치 레지스터나 가속기의 동작 계약은 별도의 IP 및 플랫폼 명세가 필요하다.
-
-| 학습용 테스트 영역 | 확인할 사항 |
-| --- | --- |
-| 산술·비트 연산 | 경계값, wraparound, 상태 플래그 |
-| Load/Store | 접근 크기, 정렬, 주소 경계, 데이터 일치 |
-| 예외 및 권한 | 허용·금지 접근 및 예외 발생 조건 |
-| 멀티코어 | atomicity, 허용되는 memory-ordering 결과 |
-| 가속기 드라이버 | MMIO, DMA, interrupt, 완료 상태와 데이터 무결성 |
-| 성능 | latency, throughput, cycle count, stall 및 병목 |
-
-예를 들어 가상의 가속기에 테스트 데이터를 전달했는데 결과가 간헐적으로 틀린다고 가정하자. 처음부터 가속기 연산 유닛의 결함이라고 결론 내리는 것은 이르다. 입력 데이터가 제대로 전달되었는지, CPU와 장치가 올바른 주소를 사용하는지, 동기화와 버퍼 재사용 규칙이 맞는지, 마지막으로 연산 자체가 올바른지 분리해야 한다.
-
-성능 검증에서도 instruction count와 cycle count를 구분한다. 적은 명령어가 반드시 더 적은 클록 또는 더 짧은 실행 시간을 의미하지 않는다. 동일한 입력과 환경에서 측정하고, PMU counter가 있다면 코어별 이벤트 정의와 측정 조건을 확인한다.
+예외는 명령어 실행이나 접근 중 특정 조건이 발생했을 때 정의된 처리 경로로 제어를 전달하는 동작이다. AArch64 A-profile은 예외 수준(EL0~EL3)을 사용하고, x86은 Ring 기반 특권 모델을 사용한다. 실행 권한과 주소 접근 규칙은 해당 ISA와 시스템 설정에 따라 달라진다.
 
 ## 정리
 
-같은 C 코드도 ISA와 호출 규약에 따라 다른 명령어가 생성된다. 디버깅할 때는 디스어셈블 결과, 레지스터 폭, 메모리 접근 규칙을 명세와 비교한다. 성능은 명령어 수뿐 아니라 클록 수와 메모리 시스템을 함께 봐야 한다.
+같은 C 코드도 ISA와 호출 규약에 따라 다른 명령어가 생성된다. ISA는 명령어 의미와 메모리 접근 규칙을 정의하고, Microarchitecture는 이를 구현한다. 성능은 명령어 수뿐 아니라 클록 수와 메모리 시스템에 영향을 받는다.
 
 ## 재현 환경
 
@@ -198,6 +167,9 @@ clang --target=x86_64-linux-gnu -O2 -S -masm=intel isa.c -o -
 ```
 
 ## 함께 읽기
+
+- [CPU 명령어 실행 결과와 하드웨어 디버깅](/notes/instruction-state-debugging/)
+- [SoC IP 드라이버와 기능 검증](/notes/soc-ip-driver-and-validation/)
 
 - [컴퓨터 실행 모델: 폰 노이만, 스택 머신, 데이터 플로우](/notes/execution-models-von-neumann-stack-dataflow/)
 

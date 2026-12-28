@@ -2,7 +2,7 @@
 title: "멀티코어 공유 메모리와 캐시 일관성"
 description: "공유 버퍼의 데이터 가시성, 메모리 순서, 원자성, 소유권과 CRC를 구분한다."
 date: "2026-12-24"
-topic: "embedded"
+topic: "debugging"
 tags: ["RTOS", "Multicore", "Cache", "IPC", "Computer Architecture"]
 lang: ko
 series: RTOS Engineering

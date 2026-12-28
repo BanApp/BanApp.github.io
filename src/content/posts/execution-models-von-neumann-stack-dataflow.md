@@ -3,7 +3,7 @@ title: "컴퓨터 실행 모델: 폰 노이만, 스택 머신, 데이터 플로�
 description: "동일한 계산을 세 실행 모델로 표현하고 명령어 흐름과 데이터 의존성, SoC의 데이터 이동을 비교한다."
 date: "2026-12-26"
 topic: "architecture"
-tags: ["Architecture", "Von Neumann", "Stack Machine", "Dataflow", "Silicon Validation", "SoC", "Device Driver"]
+tags: ["Architecture", "Von Neumann", "Stack Machine", "Dataflow", "SoC"]
 lang: ko
 draft: false
 ---
@@ -24,10 +24,10 @@ CPU는 이를 덧셈, 뺄셈, 곱셈으로 나누어 처리한다. 어떤 순서
 
 세 개념은 서로 다른 분류 기준을 설명한다.
 
-| 개념 | 핵심 질문 | 검증과의 관계 |
+| 개념 | 핵심 질문 | 관련 이론 |
 |---|---|---|
 | 폰 노이만 구조 | 명령어와 데이터는 어디에서 공급되는가? | CPU 실행 흐름, 메모리 병목 |
-| 스택 머신 | 피연산자와 중간 결과를 어떻게 표현하는가? | 실행 모델 비교를 위한 기초 |
+| 스택 머신 | 피연산자와 중간 결과를 어떻게 표현하는가? | 피연산자 표현과 명령어 구조 |
 | 데이터 플로우 | 어떤 데이터가 준비되면 연산을 시작할 수 있는가? | 데이터 의존성, 병렬 실행, IP 간 동기화 |
 
 이 셋은 상호 배타적인 컴퓨터 분류가 아니다. 예를 들어 폰 노이만 컴퓨터에서 스택 기반 가상 머신을 실행할 수 있고, 현대 CPU도 내부적으로 데이터 의존성을 고려해 명령어를 스케줄링한다.
@@ -60,11 +60,6 @@ MUL X6, X4, X5    // X6 = 40
 
 아래 시뮬레이션은 같은 계산을 가상의 R 레지스터 모델로 표현한다. AArch64 예제와 달리 초기 메모리에서 4개의 입력을 LOAD하고, ADD·SUB·MUL을 실행한 뒤 결과를 STORE한다. 레지스터 이름과 명령어 수는 다르지만 계산 및 데이터 의존성은 같다. 가상 ISA의 R0는 쓰기 가능한 일반 레지스터이며 MIPS의 하드와이어드 zero register와 다르다.
 
-이 예제에서는 기능과 성능을 별도로 확인한다.
-
-- **기능 검증:** X6의 값이 예상한 40인가? 명령어가 ISA에서 정의한 결과를 만들었는가?
-- **성능 검증:** 연산은 몇 사이클이 걸렸으며, 예상보다 느리다면 명령어 의존성·메모리 지연·실행 자원 중 어디가 원인인가?
-
 ISA는 명령어의 관찰 가능한 동작을 정의한다. 실제 Fetch, Decode, Pipeline, Cache 및 Out-of-Order Execution의 구현은 코어마다 다르다. 명령어가 프로그램에 기록된 순서와 내부 처리 순서가 반드시 같지는 않다. 하드웨어는 해당 ISA가 허용하는 관찰 결과를 만들어야 한다.
 
 <iframe src="/interactive/architecture-lab.html?demo=vonneumann" title="폰 노이만 실행 과정" width="100%" height="740" loading="lazy" style="display:block;border:0;max-width:100%;margin:16px 0;"></iframe>
@@ -86,9 +81,7 @@ done:
 
 - **Control Flow:** 조건 분기, 무조건 점프, 함수 호출과 복귀 등으로 실행 순서가 결정된다.
 - **Basic Block:** 첫 명령어로만 진입하며 마지막 명령어에서만 제어가 블록 바깥으로 나갈 수 있는 최대 연속 명령어 구간이다. 이 예제의 블록은 0x1000~0x1004, 0x1008~0x100C, 0x1010이다.
-- **분기 검증:** 조건이 참일 때와 거짓일 때의 실제 다음 PC, 최종 레지스터 값을 기대값과 비교한다.
-
-디버거에서 명령어 단위로 실행하고 PC 및 레지스터 상태를 관찰하면 이 흐름을 확인할 수 있다. 현대 CPU의 내부 fetch나 실행 순서는 성능 향상을 위해 달라질 수 있지만 ISA가 정의한 관찰 가능한 동작은 유지해야 한다.
+현대 CPU의 내부 fetch나 실행 순서는 성능 향상을 위해 달라질 수 있지만 ISA가 정의한 관찰 가능한 동작은 유지해야 한다.
 
 ### Von Neumann Bottleneck
 
@@ -102,7 +95,7 @@ CPU / GPU / DMA 등의 요청
  Memory Controller / DRAM
 ```
 
-여러 IP가 동시에 메모리를 요청하면 Fabric과 메모리 컨트롤러의 경합으로 지연이 증가할 수 있다. 따라서 가속기 연산 속도뿐 아니라 CPU, 인터커넥트, 메모리 시스템을 함께 살펴보는 것이 SoC 검증에서 중요하다. 현대 CPU가 명령어용 L1 Cache와 데이터용 L1 Cache를 분리하더라도 상위 레벨의 자원은 공유할 수 있다.
+여러 IP가 동시에 메모리를 요청하면 Fabric과 메모리 컨트롤러의 경합으로 지연이 증가할 수 있다. 현대 CPU가 명령어용 L1 Cache와 데이터용 L1 Cache를 분리하더라도 상위 레벨의 자원은 공유할 수 있다.
 
 ## 3. Stack Machine과 Operand Stack
 
@@ -208,92 +201,7 @@ H
 
 확장할 때는 나눗셈 및 0으로 나누기, 잘못된 레지스터 번호·opcode·피연산자 수, 정수 표현의 범위와 오버플로 규칙을 명시한다. Jump는 다음 명령어 위치를 변경하고, Compare와 조건부 Branch를 추가하면 조건문과 반복문까지 구현할 수 있다. 이때 주소 또는 줄 번호의 기준, 비교 결과의 동등 조건, 잘못된 목적지 처리 역시 ISA의 일부로 정의한다.
 
-검증할 때는 명령어별 기대 레지스터 상태를 수작업으로 계산한 뒤 시뮬레이터 결과와 비교한다. 같은 접근은 실제 CPU 또는 SoC 검증에서 간단한 Reference Model과 DUT의 관찰 결과를 대조하는 기초가 된다. 실제 IP의 명세, 정수 범위, 예외 및 타이밍은 별도로 모델링해야 한다.
-
-## 6. SoC IP의 입력, 출력 및 완료 조건
-
-가상의 SoC에 입력 배열을 읽어 각 원소에 1을 더한 뒤 출력 버퍼에 저장하는 Processing IP가 있다고 가정하자. IP의 내부 연산은 제품 사양에 따라 달라지지만, 검증의 기본 흐름은 공통적이다.
-
-```text
-                    Control Path
-Host CPU / Driver ────── MMIO ──────▶ Processing IP
-       │                                  │
-       │         Data Path                │ DMA
-       └────── Cache / Fabric / DDR ◀─────┘
-                     │
-             Input / Output Buffer
-
-Processing IP ── IRQ / Completion ──▶ Host CPU
-```
-
-1. 입력 데이터를 준비하고 CPU와 장치가 사용하는 주소를 확인한다.
-2. DMA 매핑, 버퍼 소유권 전달, 필요한 Cache 동기화를 수행한다.
-3. 장치 명세에 따라 MMIO 레지스터를 설정하고 실행을 요청한다.
-4. 제한 시간 안에 완료 상태나 인터럽트를 확인한다.
-5. 출력 버퍼에 대한 CPU 접근을 동기화한 뒤 기대값과 비교한다.
-
-### 간단한 Synthetic Workload
-
-```c
-// 특정 OS 또는 제품의 실제 드라이버 코드가 아닌 검증 흐름 의사 코드
-const uint32_t input[] = {1, 2, 3, 4};
-const uint32_t expected[] = {2, 3, 4, 5};
-
-prepare_buffers(input, sizeof(input));
-if (!map_and_sync_buffers_for_device()) {
-    release_buffers_when_safe();
-    return FAIL_MAPPING;
-}
-
-configure_ip_registers();
-submit_workload();
-
-if (!wait_for_completion(TIMEOUT)) {
-    capture_diagnostics();
-    quiesce_device_before_release();
-    release_buffers_when_safe();
-    return FAIL_TIMEOUT;
-}
-
-sync_output_for_cpu();
-bool pass = compare_expected_output(expected, sizeof(expected));
-release_buffers_when_safe();
-return pass ? PASS : FAIL_DATA;
-```
-
-이 코드는 흐름을 설명하기 위한 의사 코드이며, 실제 MMIO 접근 방식·DMA 방향과 동기화·오류 복구 방법은 OS API 및 IP 명세에 맞춰야 한다. Linux에서는 `readl()`/`writel()` 계열 MMIO API와 DMA API를 사용한다. `volatile`만으로 메모리 순서나 데이터 일관성을 보장할 수 없고, DMB·DSB·ISB가 모든 종류의 Cache 문제를 해결하지도 않는다.
-
-### 이전 출력값이 반환되는 경우
-
-처리 IP에서 기대값 `[2, 3, 4, 5]` 대신 이전 요청의 결과가 돌아왔다고 가정하자.
-
-| 조사 단계 | 관찰할 증거 | 가능한 원인 |
-|---|---|---|
-| 입력 준비 | 입력 패턴, 길이, CPU/DMA 주소 | 버퍼 주소·크기 오류 |
-| 작업 제출 | MMIO 값, descriptor, 시작 조건 | 설정 순서·잘못된 레지스터 접근 |
-| 데이터 전달 | DMA status, mapping, fault 정보 | DMA/Coherency/주소 변환 문제 |
-| IP 동작 | 진행 상태, 오류 상태, 예상 연산 결과 | IP 기능·상태 전이 문제 |
-| 완료 처리 | IRQ 상태, completion과 출력 유효 시점 | 너무 이른 완료, 인터럽트 누락, 버퍼 재사용 |
-| 결과 확인 | 출력 패턴, 실패 반복 조건 | CPU가 이전 Cache 데이터를 읽음, 연산 오류 |
-
-예를 들어 DMA 비일관성 플랫폼에서 출력 버퍼의 소유권 전환이나 필요한 동기화가 빠졌다면 CPU가 이전 Cache Line을 읽을 수도 있다. 이때 연산 유닛 자체를 수정하는 것이 아니라, 먼저 데이터 이동과 동기화 가설을 검증해야 한다. 반대로 정상적인 주소·버퍼·순서에서도 문제가 재현된다면 IP 내부 동작까지 조사 범위를 좁힌다.
-
-## 7. 기능 테스트와 Stress Test
-
-단일 요청이 성공한다고 모든 조건이 검증된 것은 아니다. 테스트를 다음과 같이 확장한다.
-
-| Test Case | 검증 목적 |
-|---|---|
-| 단일 요청 / 고정 패턴 | 기본 기능과 기대값 일치 |
-| 최솟값·최댓값·정렬 및 주소 경계 | 경계 조건 처리 |
-| 연속 요청 / 버퍼 재사용 | 완료 상태, 소유권, 이전 데이터 혼입 |
-| CPU 및 여러 IP 동시 부하 | 메모리 순서, 경합, 장시간 안정성 |
-| 장치가 응답하지 않는 상황 | Timeout, 오류 기록, 안전한 복구 |
-| 지원되는 Clock/Power 상태 변경 | 정상 재개, 성능 및 안정성 |
-
-각 테스트에는 입력·seed, 반복 횟수, 기대 결과, 제한 시간, 첫 실패 위치, 해당 설정을 기록한다. 반복 가능한 작은 테스트부터 시작해 실패 조건을 하나씩 추가하면 원인을 좁히기 쉽다.
-
-## 8. Instruction Count와 Cycle Count
+## 6. Instruction Count와 Cycle Count
 
 Instruction Count는 완료된 명령어 수를, Cycle Count는 측정 구간에서 소비한 클록 사이클 수를 의미한다.
 
@@ -305,39 +213,19 @@ Instruction Count는 완료된 명령어 수를, Cycle Count는 측정 구간에
 
 동일 클록에서 B는 더 적은 명령어를 수행하지만 실행에 더 많은 사이클을 소비한다. Cache Miss, Pipeline Stall, Fabric/DRAM 경합 등 원인은 다양하다. 해당 예시는 실측값이 아니다.
 
-IP 검증에서는 다음과 같이 측정 구간을 나누면 유용하다.
-
-```text
-Submit → Input Ready → Compute Done → Output Visible
-   └──────────── End-to-End Latency ─────────────┘
-```
-
-- **Latency:** 한 요청이 끝나는 데 걸리는 시간.
-- **Throughput:** 단위 시간당 처리할 수 있는 요청 수 또는 데이터 크기.
-- **PMU:** CPU의 cycle, retired instruction, cache miss, stall 등 구현별 이벤트를 측정할 수 있는 장치.
-
-동일한 입력, 주파수, 메모리 위치, 부하, 측정 구간으로 비교한다. PMU 이벤트는 코어별 정의·지원 여부가 다르므로 해당 코어 문서를 확인해야 한다. Fabric이나 DMA 관련 counter가 있다면 CPU counter와 함께 관찰하여 병목 가설을 구분한다.
-
-## 9. RTL Simulation, Emulation, Post-silicon
-
-| 환경 | 주된 관찰 대상 |
-|---|---|
-| RTL simulation | 신호·프로토콜 수준 동작, 기능적 결함 |
-| Hardware emulation | 실제에 가까운 테스트 SW와 드라이버의 HW/SW 동작 |
-| Post-silicon | 실제 칩과 보드에서의 기능, 타이밍, 전력·성능, 시스템 상호작용 |
-
-실제 실리콘에서 실패하면 JTAG 디버거의 PC, 레지스터 덤프, Exception 정보, 지원되는 Trace, IP status 및 fault 기록을 활용해 가설별 증거를 수집한다. 예를 들어 TRACE32의 `List.Mix`로 실행 명령어를 확인하고 `Register.view`로 현재 코어의 상태를 확인할 수 있다. 실제 Trace 설정 및 관찰 가능 범위는 플랫폼에 따라 다르며, Breakpoint나 Single Step은 타이밍과 경합 조건을 바꿀 수 있다는 점에 유의한다.
+Latency는 한 작업을 완료하는 데 걸리는 시간이고, Throughput은 단위 시간당 처리량이다. 명령어 수, CPI, 클록 주파수는 CPU 실행 시간에 함께 영향을 준다.
 
 ## 정리
 
-- Stored Program, PC와 Control Flow는 프로그램의 실행 흐름을 설명하고, Basic Block은 제어 흐름 분석의 단위가 된다.
-- 간단한 ISA 실행기와 레지스터 추적은 Reference Model을 이용한 검증의 기초가 된다.
-- CPU 명령어 실행을 이해하면 드라이버의 실행 흐름과 예외 원인을 추적할 수 있다.
-- 데이터 의존성은 명령어뿐 아니라 DMA, Fabric, 처리 IP, 완료 이벤트 사이에서도 관찰해야 한다.
-- 올바른 출력뿐 아니라 입력 전달, 버퍼 소유권, 동기화, 완료 조건, 성능 및 복구를 검증해야 한다.
-- AI 가속기는 이러한 원칙이 적용되는 여러 SoC IP 중 하나다. 담당하는 IP에 따라 내부 연산 모델에 관한 추가 학습이 필요하다.
+- Stored Program, PC, Control Flow는 프로그램의 실행 흐름을 설명한다.
+- Operand Stack은 중간 값을 스택에 저장하고, Dataflow는 입력이 준비되는 시점에 따라 연산할 수 있다.
+- 간단한 ISA 실행기는 명령어와 상태 갱신 규칙을 소프트웨어로 표현한다.
+- 명령어 수와 클록 사이클 수는 서로 다른 개념이다.
 
 ## 함께 읽기
+
+- [CPU 명령어 실행 결과와 하드웨어 디버깅](/notes/instruction-state-debugging/)
+- [SoC IP 드라이버와 기능 검증](/notes/soc-ip-driver-and-validation/)
 
 - [ARM과 x86의 ISA 비교](/notes/isa-arm-x86-silicon-validation/)
 
@@ -349,5 +237,5 @@ Submit → Input Ready → Compute Done → Output Visible
 - [Oracle — The Java Virtual Machine Specification, Chapter 6](https://docs.oracle.com/javase/specs/jvms/se8/html/jvms-6.html)
 - [Linux Kernel Documentation — Dynamic DMA mapping Guide](https://docs.kernel.org/core-api/dma-api-howto.html)
 - [Linux Kernel Documentation — Dynamic DMA mapping using the generic device](https://docs.kernel.org/core-api/dma-api.html)
-- [Lauterbach — Armv8 and Armv9 Debugger](https://www2.lauterbach.com/pdf/debugger_armv8v9.pdf)
-- [Lauterbach — Trace Tutorial](https://www2.lauterbach.com/pdf/trace_tutorial.pdf)
+
+

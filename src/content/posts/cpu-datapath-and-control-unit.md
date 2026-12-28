@@ -184,22 +184,11 @@ Control Unit은 이 정보를 해석해 Datapath를 제어한다.
 
 Decoder는 비트 패턴을 해석해 제어에 필요한 결과를 만드는 논리회로다. 예를 들어 opcode와 funct가 ADDU를 나타낸다면 ALUControl을 덧셈으로 설정한다. 실제 ALUControl의 비트값은 ISA가 아니라 CPU 구현에서 정하는 내부 규칙이다.
 
-## 6. 하드웨어 디버깅에서의 활용
-
-ADDU를 실행한 결과가 12가 아니라 5라면 먼저 디버거에서 입력 레지스터와 기계어, 결과 레지스터가 정상인지 확인한다.
-
-그 이후 내부 신호를 볼 수 있는 RTL 시뮬레이션이나 에뮬레이션 환경이라면 다음과 같은 가설을 확인할 수 있다.
-
-- ALU에 실제로 7과 5가 전달됐는가?
-- MUX에서 올바른 입력을 선택했는가?
-- ALUControl이 덧셈을 지정했는가?
-- RegWrite와 결과 레지스터 번호가 맞는가?
-
-TRACE32와 같은 명령어 단위 디버거에서 이러한 내부 신호까지 모두 확인할 수 있는 것은 아니다. 관찰 가능한 레지스터 상태로 범위를 좁힌 뒤, 지원되는 하드웨어 관측 환경에서 가설을 검증하는 방식이다.
-
 다음 글에서는 동일한 Datapath로 ADD, Load, Store, Branch가 어떻게 실행되는지 살펴본다.
 
 ## 함께 읽기
+
+- [CPU 명령어 실행 결과와 하드웨어 디버깅](/notes/instruction-state-debugging/)
 
 - [CPU 명령어 인코딩과 레지스터 상태 변화](/notes/architectural-state-and-instruction-encoding/)
 - [CPU 명령어 실행 사이클과 Reference Model](/notes/instruction-execution-and-validation/)

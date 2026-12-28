@@ -2,7 +2,7 @@
 title: "RTOS 트레이스와 회귀 테스트"
 description: "간헐적 장애의 실패 조건을 정의하고, 스케줄링 트레이스와 재현 테스트로 원인 후보를 좁힌다."
 date: "2026-12-24"
-topic: "embedded"
+topic: "debugging"
 tags: ["RTOS", "Tracing", "Debugging", "Validation", "Test Automation"]
 lang: ko
 series: RTOS Engineering

@@ -1,9 +1,9 @@
 ---
 title: "Single-cycle CPU의 명령어 실행 구조"
-description: "ADD, Load, Store, Branch의 데이터 경로와 제어 신호를 비교하고 클록 및 하드웨어 검증과 연결한다."
+description: "ADD, Load, Store, Branch의 데이터 경로와 제어 신호, Single-cycle 구조의 클록 주기를 정리한다."
 date: "2026-12-29"
 topic: "architecture"
-tags: ["Computer Architecture", "MIPS", "Single-cycle", "Datapath", "Control Signal", "Silicon Validation"]
+tags: ["Computer Architecture", "MIPS", "Single-cycle", "Datapath", "Control Signal"]
 lang: ko
 draft: false
 ---
@@ -203,29 +203,12 @@ ADDU가 더 짧은 시간에 계산을 끝내더라도 Single-cycle 구조에서
 
 클록이 높다고 항상 전체 시스템 성능이 비례해서 좋아지는 것은 아니다. 메모리 대기 시간과 병렬 처리량도 영향을 준다.
 
-## 6. Silicon Validation에서의 활용
-
-CPU 또는 IP의 정상 동작을 확인할 때는 어떤 데이터를 어떤 하드웨어 경로로 전달하는지 이해해야 한다.
-
-2절의 LW와 SW를 검증한다고 가정하면 다음처럼 조사 범위를 나눌 수 있다.
-
-| 관찰한 문제 | 조사할 부분 |
-|---|---|
-| LW가 7 대신 0을 읽음 | 초기 데이터, Base/Offset, 접근 권한, 메모리 읽기 |
-| 주소는 맞는데 목적 레지스터가 틀림 | 명령어 해석, 레지스터 번호, Writeback |
-| SW의 결과가 예상 주소에 없음 | 저장 주소, 접근 폭, 저장할 데이터, 관찰 시점 |
-| 특정 연산에서만 결과 오류 | 입력 피연산자, 연산 종류, 기대값의 폭 및 overflow 처리 |
-| 주파수를 높일 때만 오류 | 동작 조건, 전력·클록, 타이밍 및 재현성 |
-
-이 표는 원인 후보를 정리한 것이지, 결과만으로 특정 회로의 결함을 단정하는 방법은 아니다.
-
-MMIO를 사용하는 드라이버도 Load/Store 명령어를 통해 장치 레지스터에 접근한다. 이 경우 CPU의 주소 계산과 메모리 요청이 맞는지, 장치가 그 요청에 대해 명세대로 동작했는지를 나누어 확인해야 한다. CPU의 Store가 끝났다고 장치의 작업까지 끝났다고 볼 수는 없다.
-
-RTL 시뮬레이션이나 하드웨어 에뮬레이션에서 내부 신호 접근을 지원한다면 MUX 선택, ALU 입력과 출력, Write Enable, 메모리 요청을 확인할 수 있다. 실제 실리콘에서는 JTAG, 레지스터 덤프, 지원되는 Trace와 테스트 결과를 이용하여 관측 가능한 범위에서 원인을 좁힌다.
-
-다음 단계에서는 이 실행 규칙을 C/C++ 시뮬레이터로 구현하고 같은 초기 조건의 기대 결과와 비교할 수 있다.
+다음 단계에서는 이 실행 규칙을 C/C++ 시뮬레이터로 구현할 수 있다.
 
 ## 함께 읽기
+
+- [CPU 명령어 실행 결과와 하드웨어 디버깅](/notes/instruction-state-debugging/)
+- [SoC IP 드라이버와 기능 검증](/notes/soc-ip-driver-and-validation/)
 
 - [CPU Datapath와 Control Unit](/notes/cpu-datapath-and-control-unit/)
 - [CPU 명령어 실행 사이클과 Reference Model](/notes/instruction-execution-and-validation/)
