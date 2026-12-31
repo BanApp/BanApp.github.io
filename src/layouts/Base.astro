@@ -13,7 +13,10 @@ const nav = [
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0b1016" />
+    <meta name="theme-color" content="#ffffff" />
+    <script is:inline>
+      try { if (localStorage.getItem("btr.theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}
+    </script>
     <meta name="description" content={description} />
     <meta property="og:title" content={siteTitle} />
     <meta property="og:description" content={description} />
@@ -31,10 +34,11 @@ const nav = [
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="wrap header-inner">
-        <a class="brand" href="/" aria-label="Beyond the Register home"><span class="brand-mark" aria-hidden="true">&gt;_</span><span>Beyond the Register<span class="brand-dot">.</span></span></a>
+        <a class="brand" href="/" aria-label="Beyond the Register home"><span>Beyond the Register<span class="brand-dot">.</span></span></a>
         <nav aria-label="Main navigation">
           {nav.map(item => <a href={item.href} class:list={[(path.startsWith(item.href) || (item.href === '/notes/' && path.startsWith('/topics/'))) && 'active']} aria-current={(path.startsWith(item.href) || (item.href === '/notes/' && path.startsWith('/topics/'))) ? 'page' : undefined}>{item.title}</a>)}
           <a href="https://github.com/BanApp" class="external" aria-label="GitHub profile">GitHub <span aria-hidden="true">↗</span></a>
+          <button type="button" class="theme-toggle" data-theme-toggle hidden>Dark mode</button>
         </nav>
       </div>
     </header>
@@ -45,5 +49,26 @@ const nav = [
         <div class="footer-links"><a href="https://github.com/BanApp">GitHub</a><a href="https://www.linkedin.com/in/minjun-jung-21339b233">LinkedIn</a><a href="/rss.xml">RSS</a></div>
       </div>
     </footer>
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const button = document.querySelector("[data-theme-toggle]");
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (!button) return;
+        function render() {
+          const dark = root.dataset.theme === "dark";
+          button.textContent = dark ? "Light mode" : "Dark mode";
+          button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+          meta?.setAttribute("content", dark ? "#171a1e" : "#ffffff");
+        }
+        button.addEventListener("click", () => {
+          const dark = root.dataset.theme !== "dark";
+          if (dark) root.dataset.theme = "dark"; else delete root.dataset.theme;
+          try { localStorage.setItem("btr.theme", dark ? "dark" : "light"); } catch {}
+          render();
+        });
+        render(); button.hidden = false;
+      })();
+    </script>
   </body>
 </html>

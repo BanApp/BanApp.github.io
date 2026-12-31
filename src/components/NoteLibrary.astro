@@ -15,8 +15,8 @@ const visibleCount = selected === 'all' ? posts.length : getTopicPosts(selected)
     <div class="library-toolbar">
       <p class="library-count" data-result-count aria-live="polite">{visibleCount} {visibleCount === 1 ? 'note' : 'notes'}</p>
       <label class="note-search" data-search-field hidden>
-        <span class="search-label">Search notes</span>
-        <input type="search" placeholder="Title, topic, or keyword" aria-label="Search notes" autocomplete="off" />
+        <span class="search-label visually-hidden">Search notes</span>
+        <input type="search" placeholder="Search notes" aria-label="Search notes" autocomplete="off" />
       </label>
     </div>
     {groups.map(topic => {
@@ -31,7 +31,7 @@ const visibleCount = selected === 'all' ? posts.length : getTopicPosts(selected)
             <a class="note-row" href={'/notes/' + post.slug + '/'}>
               <span class="note-number">{formatNumber(post.number)}</span>
               <span class="note-row-body"><strong>{post.title}</strong><span class="note-row-description">{post.description}</span></span>
-              <span class="note-row-end"><time datetime={post.date}>{formatDate(post.date)}</time><span aria-hidden="true">→</span></span>
+              <span class="note-row-end"><time datetime={post.date}>{formatDate(post.date)}</time><span aria-hidden="true" class="row-chevron">›</span></span>
             </a>
           </li>)}
         </ol> : <div class="empty-state compact"><p>No published notes in this category yet.</p><a class="text-link" href="/notes/">Browse all notes →</a></div>}

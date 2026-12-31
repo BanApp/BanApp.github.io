@@ -24,7 +24,7 @@ const linkedinShare = 'https://www.linkedin.com/sharing/share-offsite/?url=' + e
           <span class="contents-icon" aria-hidden="true"><i></i><i></i><i></i></span><span data-contents-label>Hide contents</span>
         </button>
       </div>
-      <div class="note-meta article-meta"><span>{topicName(post.topic)} / {formatNumber(post.number)}</span><time datetime={post.date}>{formatDate(post.date)}</time></div>
+      <div class="note-meta article-meta"><time datetime={post.date}>{formatDate(post.date)}</time></div>
       <h1><span class="article-number">{formatNumber(post.number)}.</span> {post.title}</h1>
       <p class="article-deck">{post.description}</p>
       {post.tags?.length > 0 && <div class="tags">{post.tags.map((tag: string) => <span>{tag}</span>)}</div>}
@@ -42,7 +42,7 @@ const linkedinShare = 'https://www.linkedin.com/sharing/share-offsite/?url=' + e
         <h2>{post.series}</h2>
         <ol>{seriesPosts.map(item => <li>{item.slug === post.slug ? <span aria-current="page">{item.title}</span> : <a href={'/notes/' + item.slug + '/'}>{item.title}</a>}</li>)}</ol>
       </section>}
-      <div class="article-footer"><span>Written for Beyond the Register.</span><a class="button secondary" href={linkedinShare} target="_blank" rel="noopener noreferrer">Share on LinkedIn ↗</a></div>
+      <div class="article-footer"><a href="/about/">Minjun Jung</a><a class="button secondary" href={linkedinShare} target="_blank" rel="noopener noreferrer">Share on LinkedIn ↗</a></div>
     </article>
   </div>
   <script is:inline>
