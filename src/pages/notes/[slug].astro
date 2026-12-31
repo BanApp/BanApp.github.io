@@ -15,10 +15,15 @@ const seriesPosts = post.series ? posts.filter(p => p.series === post.series).so
 const linkedinShare = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(url);
 ---
 <Base title={post.title} description={post.description} article={true} lang={post.lang || "en"}>
-  <div class="article-layout">
-    <aside class="article-sidebar desktop-index" aria-label="Category reading order"><ArticleIndex post={post} /></aside>
+  <div class="article-layout" data-reading-layout>
+    <aside id="article-contents" class="article-sidebar desktop-index" aria-label="Category reading order"><ArticleIndex post={post} /></aside>
     <article class="article note-article">
-      <div class="article-breadcrumb"><a href="/notes/">All notes</a><span aria-hidden="true">/</span><a href={'/topics/' + post.topic + '/'}>{topicName(post.topic)}</a></div>
+      <div class="article-toolbar">
+        <div class="article-breadcrumb"><a href="/notes/">All notes</a><span aria-hidden="true">/</span><a href={'/topics/' + post.topic + '/'}>{topicName(post.topic)}</a></div>
+        <button type="button" class="contents-toggle" data-contents-toggle aria-controls="article-contents" aria-expanded="true" hidden>
+          <span class="contents-icon" aria-hidden="true"><i></i><i></i><i></i></span><span data-contents-label>Hide contents</span>
+        </button>
+      </div>
       <div class="note-meta article-meta"><span>{topicName(post.topic)} / {formatNumber(post.number)}</span><time datetime={post.date}>{formatDate(post.date)}</time></div>
       <h1><span class="article-number">{formatNumber(post.number)}.</span> {post.title}</h1>
       <p class="article-deck">{post.description}</p>
@@ -40,4 +45,29 @@ const linkedinShare = 'https://www.linkedin.com/sharing/share-offsite/?url=' + e
       <div class="article-footer"><span>Written for Beyond the Register.</span><a class="button secondary" href={linkedinShare} target="_blank" rel="noopener noreferrer">Share on LinkedIn ↗</a></div>
     </article>
   </div>
+  <script is:inline>
+    (() => {
+      const layout = document.querySelector('[data-reading-layout]');
+      const sidebar = document.getElementById('article-contents');
+      const toggle = document.querySelector('[data-contents-toggle]');
+      const label = toggle?.querySelector('[data-contents-label]');
+      if (!layout || !sidebar || !toggle || !label) return;
+      const key = 'btr.articleContents';
+      let visible = false;
+      try { visible = localStorage.getItem(key) === 'shown'; } catch {}
+      function render() {
+        layout.dataset.contents = visible ? 'shown' : 'hidden';
+        sidebar.hidden = !visible;
+        toggle.setAttribute('aria-expanded', String(visible));
+        label.textContent = visible ? 'Hide contents' : 'Show contents';
+      }
+      toggle.addEventListener('click', () => {
+        visible = !visible;
+        render();
+        try { localStorage.setItem(key, visible ? 'shown' : 'hidden'); } catch {}
+      });
+      render();
+      toggle.hidden = false;
+    })();
+  </script>
 </Base>
