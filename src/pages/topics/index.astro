@@ -1,9 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
-import TopicCard from '../../components/TopicCard.astro';
-import { topics } from '../../lib/topics';
+import NoteLibrary from '../../components/NoteLibrary.astro';
 ---
 <Base title="Topics" description="Engineering notebook topic index.">
-  <section class="page-intro"><p class="eyebrow">Engineering notebook</p><h1>Topics<span class="brand-dot">.</span></h1><p>A knowledge map for silicon, low-level software, and system architecture.</p></section>
-  <div class="topic-grid">{topics.map(topic => <TopicCard topic={topic} />)}</div>
+  <section class="page-intro library-intro"><h1>Topics<span class="brand-dot">.</span></h1></section>
+  <NoteLibrary />
 </Base>

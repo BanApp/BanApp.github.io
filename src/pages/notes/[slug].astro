@@ -1,33 +1,43 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { posts, formatDate } from '../../lib/posts';
+import ArticleIndex from '../../components/ArticleIndex.astro';
+import { posts, formatDate, formatNumber, getTopicPosts } from '../../lib/posts';
 import { topicName } from '../../lib/topics';
 export function getStaticPaths() { return posts.map(post => ({ params: { slug: post.slug }, props: { post } })); }
 const { post } = Astro.props;
 const { Content } = post;
-const url = new URL(`/notes/${post.slug}/`, Astro.site).href;
-const seriesPosts = post.series ? posts.filter(p => p.series === post.series).sort((a, b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0)) : [];
-const currentIndex = seriesPosts.findIndex(p => p.slug === post.slug);
-const previous = seriesPosts[currentIndex - 1];
-const next = seriesPosts[currentIndex + 1];
+const url = new URL('/notes/' + post.slug + '/', Astro.site).href;
+const categoryPosts = getTopicPosts(post.topic);
+const currentIndex = categoryPosts.findIndex(p => p.slug === post.slug);
+const previous = categoryPosts[currentIndex - 1];
+const next = categoryPosts[currentIndex + 1];
+const seriesPosts = post.series ? posts.filter(p => p.series === post.series).sort((a,b) => (a.seriesOrder ?? 0) - (b.seriesOrder ?? 0)) : [];
 const linkedinShare = 'https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(url);
 ---
 <Base title={post.title} description={post.description} article={true} lang={post.lang || "en"}>
-  <article class="article">
-    <a href="/notes/" class="text-link article-back">← All notes</a>
-    <div class="note-meta article-meta"><span>{post.series ? `${post.series} / ${String(post.seriesOrder).padStart(2, "0")}` : topicName(post.topic)}</span><time datetime={post.date}>{formatDate(post.date)}</time></div>
-    <h1>{post.title}</h1>
-    <p class="article-deck">{post.description}</p>
-    {post.tags?.length > 0 && <div class="tags">{post.tags.map((tag: string) => <span>{tag}</span>)}</div>}
-    <div class="prose"><Content /></div>
-    {seriesPosts.length > 1 && <section class="series-navigation" aria-label="RTOS 연재 글">
-      <h2>RTOS Engineering</h2>
-      <ol>{seriesPosts.map(item => <li>{item.slug === post.slug ? <span aria-current="page">{item.title}</span> : <a href={`/notes/${item.slug}/`}>{item.title}</a>}</li>)}</ol>
-      <div class="series-actions">
-        {previous && <a class="button secondary" href={`/notes/${previous.slug}/`}>← 이전 글</a>}
-        {next && <a class="button secondary" href={`/notes/${next.slug}/`}>다음 글 →</a>}
-      </div>
-    </section>}
-    <div class="article-footer"><span>Written for Beyond the Register.</span><a class="button secondary" href={linkedinShare} target="_blank" rel="noopener noreferrer">Share on LinkedIn ↗</a></div>
-  </article>
+  <div class="article-layout">
+    <aside class="article-sidebar desktop-index" aria-label="Category reading order"><ArticleIndex post={post} /></aside>
+    <article class="article note-article">
+      <div class="article-breadcrumb"><a href="/notes/">All notes</a><span aria-hidden="true">/</span><a href={'/topics/' + post.topic + '/'}>{topicName(post.topic)}</a></div>
+      <div class="note-meta article-meta"><span>{topicName(post.topic)} / {formatNumber(post.number)}</span><time datetime={post.date}>{formatDate(post.date)}</time></div>
+      <h1><span class="article-number">{formatNumber(post.number)}.</span> {post.title}</h1>
+      <p class="article-deck">{post.description}</p>
+      {post.tags?.length > 0 && <div class="tags">{post.tags.map((tag: string) => <span>{tag}</span>)}</div>}
+      <details class="mobile-index"><summary>Read by category · {formatNumber(post.number)} / {formatNumber(categoryPosts.length)}</summary><ArticleIndex post={post} /></details>
+      <div class="prose"><Content /></div>
+      <section class="reading-navigation" aria-label="Previous and next notes">
+        <h2>{topicName(post.topic)}</h2>
+        <div class="reading-links">
+          {previous && <a href={'/notes/' + previous.slug + '/'}><span>← Previous · {formatNumber(previous.number)}</span><strong>{previous.title}</strong></a>}
+          {next && <a href={'/notes/' + next.slug + '/'}><span>Next · {formatNumber(next.number)} →</span><strong>{next.title}</strong></a>}
+        </div>
+        <a href={'/topics/' + post.topic + '/'} class="text-link">All notes in this category →</a>
+      </section>
+      {seriesPosts.length > 1 && <section class="series-navigation" aria-label={post.series}>
+        <h2>{post.series}</h2>
+        <ol>{seriesPosts.map(item => <li>{item.slug === post.slug ? <span aria-current="page">{item.title}</span> : <a href={'/notes/' + item.slug + '/'}>{item.title}</a>}</li>)}</ol>
+      </section>}
+      <div class="article-footer"><span>Written for Beyond the Register.</span><a class="button secondary" href={linkedinShare} target="_blank" rel="noopener noreferrer">Share on LinkedIn ↗</a></div>
+    </article>
+  </div>
 </Base>

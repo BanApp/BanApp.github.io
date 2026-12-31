@@ -1,0 +1,14 @@
+---
+import { getTopicPosts, formatNumber } from '../lib/posts';
+import { topicName } from '../lib/topics';
+import CategoryNav from './CategoryNav.astro';
+const { post } = Astro.props;
+const neighbors = getTopicPosts(post.topic);
+---
+<div class="article-index">
+  <a class="index-category" href={'/topics/' + post.topic + '/'}>{topicName(post.topic)} <span aria-hidden="true">→</span></a>
+  <ol class="article-index-list">
+    {neighbors.map(item => <li><a href={'/notes/' + item.slug + '/'} class:list={[item.slug === post.slug && 'selected']} aria-current={item.slug === post.slug ? 'page' : undefined}><span class="note-number">{formatNumber(item.number)}</span><span>{item.title}</span></a></li>)}
+  </ol>
+  <div class="index-categories"><h2>All categories</h2><CategoryNav selected={post.topic} /></div>
+</div>

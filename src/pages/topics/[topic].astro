@@ -1,13 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
-import NoteCard from '../../components/NoteCard.astro';
-import { topics } from '../../lib/topics';
-import { posts } from '../../lib/posts';
-export function getStaticPaths() { return topics.map(topic => ({ params: { topic: topic.slug }, props: { topic } })); }
+import NoteLibrary from '../../components/NoteLibrary.astro';
+import { allTopics } from '../../lib/topics';
+export function getStaticPaths() { return allTopics.map(topic => ({ params: { topic: topic.slug }, props: { topic } })); }
 const { topic } = Astro.props;
-const topicPosts = posts.filter(post => post.topic === topic.slug);
 ---
 <Base title={topic.name} description={topic.description}>
-  <section class="page-intro"><a class="text-link" href="/topics/">← All topics</a><h1>{topic.name}<span class="brand-dot">.</span></h1><p>{topic.description}</p></section>
-  {topicPosts.length ? <div class="note-grid">{topicPosts.map(post => <NoteCard post={post} />)}</div> : <div class="empty-state"><h2>No published notes yet.</h2><p>Future notes on this topic will appear here after review.</p><a class="text-link" href="/notes/">Browse published notes →</a></div>}
+  <section class="page-intro library-intro"><a class="text-link" href="/notes/">← All notes</a><h1>{topic.name}<span class="brand-dot">.</span></h1></section>
+  <NoteLibrary selected={topic.slug} />
 </Base>

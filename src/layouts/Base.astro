@@ -5,7 +5,6 @@ const siteTitle = title === 'Beyond the Register' ? title : `${title} | Beyond t
 const canonical = new URL(path, Astro.site ?? 'https://banapp.github.io').href;
 const nav = [
   { title: 'Notes', href: '/notes/' },
-  { title: 'Topics', href: '/topics/' },
   { title: 'About', href: '/about/' }
 ];
 ---
@@ -34,7 +33,7 @@ const nav = [
       <div class="wrap header-inner">
         <a class="brand" href="/" aria-label="Beyond the Register home"><span class="brand-mark" aria-hidden="true">&gt;_</span><span>Beyond the Register<span class="brand-dot">.</span></span></a>
         <nav aria-label="Main navigation">
-          {nav.map(item => <a href={item.href} class:list={[path.startsWith(item.href) && 'active']} aria-current={path.startsWith(item.href) ? 'page' : undefined}>{item.title}</a>)}
+          {nav.map(item => <a href={item.href} class:list={[(path.startsWith(item.href) || (item.href === '/notes/' && path.startsWith('/topics/'))) && 'active']} aria-current={(path.startsWith(item.href) || (item.href === '/notes/' && path.startsWith('/topics/'))) ? 'page' : undefined}>{item.title}</a>)}
           <a href="https://github.com/BanApp" class="external" aria-label="GitHub profile">GitHub <span aria-hidden="true">↗</span></a>
         </nav>
       </div>

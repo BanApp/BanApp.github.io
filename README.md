@@ -32,3 +32,5 @@ Available topic IDs: `silicon`, `architecture`, `embedded`, `operating-systems`,
 **Privacy:** the repository is public. A draft flag only hides a page from the built site; it does not make source files private. Keep raw notes and any unfinished or sensitive material outside this repository (the ignored local `private-notes/` and `drafts/` directories can be used for personal, non-employer materials). Never upload confidential company material.
 
 Technical articles should be reviewed for accuracy, validated example code, and citations to public sources. Include original diagrams where useful. LinkedIn sharing is manual via the post page's share link; the RSS feed can be used for syndication.
+
+Note numbers are category-local and follow the reading order in `src/lib/posts.ts`. Append each new published slug to its topic's `readingOrder` list without renumbering earlier notes. Unlisted notes sort after the listed entries by publication date and slug. Existing article URLs stay unchanged.

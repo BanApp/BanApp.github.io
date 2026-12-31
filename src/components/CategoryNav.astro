@@ -1,0 +1,13 @@
+---
+import { allTopics } from '../lib/topics';
+import { posts, getTopicPosts } from '../lib/posts';
+const { selected = 'all' } = Astro.props;
+---
+<nav class="category-nav" aria-label="Note categories">
+  <a href="/notes/" class:list={['category-link',selected === 'all' && 'selected']} aria-current={selected === 'all' ? 'page' : undefined}>
+    <span>All notes</span><span class="category-count">{posts.length}</span>
+  </a>
+  {allTopics.map(topic => <a href={'/topics/' + topic.slug + '/'} class:list={['category-link',selected === topic.slug && 'selected']} aria-current={selected === topic.slug ? 'page' : undefined}>
+    <span>{topic.name}</span><span class="category-count">{getTopicPosts(topic.slug).length}</span>
+  </a>)}
+</nav>

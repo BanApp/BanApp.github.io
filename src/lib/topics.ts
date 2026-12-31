@@ -6,4 +6,5 @@ export const topics = [
   { slug: 'debugging', name: 'System Debugging', short: 'DBG', description: 'Debugging cases, tracing, root-cause analysis, and reproducible validation.' },
   { slug: 'ai-hardware', name: 'AI Hardware', short: 'AI', description: 'Accelerator architectures, parallel computing, and efficient inference.' }
 ];
-export const topicName = (slug: string) => topics.find(t => t.slug === slug)?.name ?? (slug === 'meta' ? 'Notebook' : slug);
+export const allTopics = [...topics, { slug: 'meta', name: 'Notebook', short: 'NOTE', description: 'About this notebook and its contents.' }];
+export const topicName = (slug: string) => allTopics.find(t => t.slug === slug)?.name ?? (slug === 'meta' ? 'Notebook' : slug);
