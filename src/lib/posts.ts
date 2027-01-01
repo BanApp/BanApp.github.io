@@ -31,7 +31,11 @@ const readingOrder: Record<string, string[]> = {
     'cpu-datapath-and-control-unit',
     'single-cycle-cpu-datapath',
     'mips-instruction-decoding',
-    'mips-instruction-state'
+    'mips-instruction-state',
+    'multi-cycle-cpu-datapath',
+    'cpu-fsm-and-memory-handshake',
+    'microsequencer-and-control-store',
+    'cpu-performance-cpi-ipc'
   ],
   'operating-systems': ['01-rtos-scheduling-deadline-jitter', '02-rtos-priority-inversion-and-locks'],
   embedded: ['04-watchdog-health-monitoring', '05-timeout-and-recovery', 'soc-ip-driver-and-validation', 'mips-single-cycle-simulator'],
