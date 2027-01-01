@@ -1,7 +1,7 @@
 ---
 import CategoryNav from './CategoryNav.astro';
 import { allTopics } from '../lib/topics';
-import { posts, getTopicPosts, formatDate, formatNumber } from '../lib/posts';
+import { posts, getTopicPosts, getLatestTopicPosts, formatDate, formatNumber } from '../lib/posts';
 const { selected = 'all' } = Astro.props;
 const groups = allTopics.filter(t => selected === 'all' ? getTopicPosts(t.slug).length > 0 : t.slug === selected);
 const visibleCount = selected === 'all' ? posts.length : getTopicPosts(selected).length;
@@ -20,14 +20,14 @@ const visibleCount = selected === 'all' ? posts.length : getTopicPosts(selected)
       </label>
     </div>
     {groups.map(topic => {
-      const list = getTopicPosts(topic.slug);
+      const list = getLatestTopicPosts(topic.slug);
       return <section class="note-group" data-note-group>
         <div class="group-heading">
           <div><h2><a href={'/topics/' + topic.slug + '/'}>{topic.name}</a></h2><p>{topic.description}</p></div>
           {selected === 'all' && <a class="text-link group-view" href={'/topics/' + topic.slug + '/'}>View all <span aria-hidden="true">→</span></a>}
         </div>
-        {list.length ? <ol class="note-list">
-          {list.map(post => <li data-note-row data-search={[post.title, post.description, topic.name, topic.short + ' ' + formatNumber(post.number), ...(post.tags ?? [])].join(' ')} lang={post.lang || 'en'}>
+        {list.length ? <ol class="note-list" reversed>
+          {list.map(post => <li value={post.number} data-note-row data-search={[post.title, post.description, topic.name, topic.short + ' ' + formatNumber(post.number), ...(post.tags ?? [])].join(' ')} lang={post.lang || 'en'}>
             <a class="note-row" href={'/notes/' + post.slug + '/'}>
               <span class="note-number">{formatNumber(post.number)}</span>
               <span class="note-row-body"><strong>{post.title}</strong><span class="note-row-description">{post.description}</span></span>

@@ -62,4 +62,6 @@ for (const [topic, list] of byTopic) {
 }
 export const posts = published.map(post => ({ ...post, number: numbers.get(post.slug)! }));
 export const getTopicPosts = (topic: string) => posts.filter(p => p.topic === topic).sort((a,b) => a.number - b.number);
+/* Browse newest first, while keeping getTopicPosts for stable study navigation. */
+export const getLatestTopicPosts = (topic: string) => getTopicPosts(topic).sort((a, b) => getDate(b.date).getTime() - getDate(a.date).getTime() || b.number - a.number);
 export const formatNumber = (n: number) => String(n).padStart(2, '0');
